@@ -1,0 +1,123 @@
+# ==============================================================================
+# 모노레포 공통 (Root)
+# ==============================================================================
+# OS Files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors & IDEs
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Environment Variables (공통, 각 프로젝트별 모두 포함)
+.env
+.env.*
+!.env.example
+*.local
+
+# Secrets & Keys
+secrets.yml
+*.key
+*.pem
+*.p12
+*.snk
+
+# ==============================================================================
+# Frontend (Vite, React, Node.js)
+# ==============================================================================
+**/node_modules/
+**/dist/
+**/.next/
+**/.cache/
+**/.parcel-cache/
+**/.vite/
+**/coverage/
+
+# Lockfiles (모노레포 특성상 패키지 매니저의 lock 파일은 추적할 수 있지만, 중복 방지를 위해 아래와 같이 설정 가능. npm을 사용 중이라면 package-lock.json은 남겨둘 수 있습니다. 현재는 무시 처리 안함)
+# 패키지 매니저를 선택하려면 이 부분을 주석 처리 하세요. 보통 Root에 하나만 둡니다.
+
+# ==============================================================================
+# Backend (Spring Boot, Java, Gradle)
+# ==============================================================================
+**/build/
+**/target/
+**/.gradle/
+**/out/
+**/bin/
+
+# Compiled Java Classes
+*.class
+*.jar
+*.war
+*.ear
+*.nar
+
+# Gradle Wrapper (jar는 추적)
+!gradle/wrapper/gradle-wrapper.jar
+
+# ==============================================================================
+# FDS (FastAPI, Python)
+# ==============================================================================
+**/__pycache__/
+**/*.py[cod]
+**/*$py.class
+
+# Python Virtual Environments
+**/.venv/
+**/venv/
+**/env/
+**/ENV/
+
+# Python Testing & Reports
+**/.pytest_cache/
+**/.coverage
+**/htmlcov/
+
+# ==============================================================================
+# Blockchain (Hardhat, Solidity)
+# ==============================================================================
+**/artifacts/
+**/cache/
+**/typechain-types/
+**/typechain/
+
+# Hardhat coverage
+**/coverage/
+**/coverage.json
+
+# ==============================================================================
+# Exec (빌드/배포 산출물)
+# ==============================================================================
+# 최종 실행 파일이나 바이너리는 깃에 올리지 않는 것이 일반적입니다
+/exec/**/*.exe
+/exec/**/*.dll
+/exec/**/*.so
+/exec/**/*.dylib
+/exec/**/*.tar.gz
+/exec/**/*.zip
+
+# ==============================================================================
+# Misc
+# ==============================================================================
+*.sqlite
+*.sqlite3
+*.db
+*.TMP
+*.bak
+*.swp
+*.tmp
