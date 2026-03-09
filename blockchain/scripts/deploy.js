@@ -6,11 +6,11 @@ async function main() {
   const [deployer] = await hre.ethers.getSigners();
   console.log('Deploying contracts with account:', deployer.address);
 
-  const SimpleStorage = await hre.ethers.getContractFactory('SimpleStorage');
-  const instance = await SimpleStorage.deploy();
+  const DonationToken = await hre.ethers.getContractFactory('DonationToken');
+  const instance = await DonationToken.deploy();
   await instance.deployed();
 
-  console.log('SimpleStorage deployed to:', instance.address);
+  console.log('DonationToken deployed to:', instance.address);
 
   // Frontend .env 파일 경로 설정
   const envFilePath = path.join(__dirname, "../../Frontend/.env");
