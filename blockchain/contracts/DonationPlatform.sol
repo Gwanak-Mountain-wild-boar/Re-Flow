@@ -1,0 +1,462 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+
+// 플랫폼 컨트랙트가 호출할 DonationToken의 인터페이스 정의
+interface IDonationToken is IERC20 {
+    function mint(address to, uint256 amount) external;
+    function burn(address from, uint256 amount) external;
+}
+
+/**
+ * @title DonationPlatform
+ * @dev 기부, 지역 풀 배분, 결제, 정산 로직을 온체인 상에서 관리하는 
+ *      핵심 플랫폼 스마트 컨트랙트입니다.
+ */
+contract DonationPlatform is ReentrancyGuard {
+    // ==========================================
+    // 1. 역할(Roles) & 상태 변수(State Variables)
+    // ==========================================
+    
+    // 시스템 내의 계정 역할을 정의합니다.
+    enum Role { NONE, DONOR, BENEFICIARY, MERCHANT, PLATFORM }
+    
+    // 지갑 주소별 역할을 저장하는 매핑
+    mapping(address => Role) public roles;
+    // 플랫폼 운영자(관리자) 주소
+    address public platformAdmin;
+    // 사용할 기부용 ERC20 토큰의 인터페이스 인스턴스
+    IDonationToken public donationToken;
+    // 1 네이티브 코인(예: MATIC) 당 발행되는 DNT 토큰의 비율 (예시: 1 MATIC = 1000 DNT)
+    uint256 public rate = 1000; 
+
+    // ==========================================
+    // 2. 핵심 데이터 구조(Data Structures)
+    // ==========================================
+    
+    // 지역 풀: 특정 지역에 모인 기금 상태
+    struct RegionPool {
+        uint256 minThreshold;       // 배분을 위해 달성해야 할 최소 모금액
+        uint256 currentBalance;     // 현재 이 지역 풀에 모인 토큰 양
+        uint256 carryOverBalance;   // 지난 번 배분 때 최소 모금액 미달로 이월된 금액
+        bool active;                // 이 지역 풀이 활성화되어 있는지 여부
+    }
+
+    // 수혜자 배분정보: 수혜자가 부여받은 기부금 상태
+    struct Allocation {
+        uint256 totalAllocated;     // 누적으로 부여받은 총 토큰 양
+        uint256 spent;              // 상점에서 이미 결제에 사용한 토큰 양
+        uint256 expiresAt;          // 토큰의 만료 시간 (타임스탬프 기준)
+        bool exists;                // 배분 정보가 초기화(존재)되었는지 여부
+    }
+
+    // 상점 결제 상태
+    enum SpendStatus { SUCCESS, CANCELLED }
+    
+    // 개별 결제(Spend) 내역
+    struct Spend {
+        address beneficiary;        // 결제한 수혜자 주소
+        address merchant;           // 결제받은 상점 주소
+        uint256 regionId;           // 어느 지역 풀에서 사용된 것인지의 ID
+        uint256 amount;             // 결제한 토큰 금액
+        uint256 timestamp;          // 결제 시점 타임스탬프
+        SpendStatus status;         // 결제 성공 또는 취소 상태
+    }
+
+    // 정산 진행 상태
+    enum SettlementStatus { REQUESTED, APPROVED, PAID, REJECTED }
+    
+    // 상점의 정산 요청 내역
+    struct Settlement {
+        address merchant;           // 정산을 요청한 상점 주소
+        uint256 totalAmount;        // 요청한 정산 토큰 총액
+        uint256 createdAt;          // 정산 요청 시점
+        SettlementStatus status;    // 진행 상태 (요청됨, 승인됨, 지급됨 등)
+    }
+
+    // 기부 상태
+    enum DonationStatus { PENDING, CONFIRMED, CANCELLED }
+    
+    // 개별 지역 단위 기부 내역
+    struct RegionDonation {
+        address donor;              // 기부자 주소
+        uint256 regionId;           // 기부한 지역 ID
+        uint256 amount;             // 기부한 토큰 금액
+        DonationStatus status;      // 기부 상태 (대기, 확정, 취소)
+    }
+
+    // ==========================================
+    // 3. 기록 스토리지(Mappings) 및 카운터(Counters)
+    // ==========================================
+    
+    // 지역ID(예: 법정동 코드)별 지역 풀 정보
+    mapping(uint256 => RegionPool) public regionPools; 
+    
+    // 지역ID -> 수혜자 주소 -> 배당금 정보 맵핑
+    mapping(uint256 => mapping(address => Allocation)) public allocations; 
+    
+    // 순차적으로 증가하는 결제 트랜잭션 ID
+    uint256 public spendCounter;
+    // 결제 ID -> 결제 상세 내역 맵핑
+    mapping(uint256 => Spend) public spends;
+
+    // 순차적으로 증가하는 정산 요청 ID
+    uint256 public settlementCounter;
+    // 정산 ID -> 정산 상세 내역 맵핑
+    mapping(uint256 => Settlement) public settlements;
+    // 상점 주소별 정산 가능한 누적 수입금
+    mapping(address => uint256) public merchantAccrued;
+
+    // 순차적으로 증가하는 지역 단위 기부 ID
+    uint256 public regionDonationCounter;
+    // 기부 ID -> 기부 상세 내역 맵핑
+    mapping(uint256 => RegionDonation) public regionDonations;
+
+    // ==========================================
+    // 4. 이벤트(Events) - 오프체인 모니터링 용도
+    // ==========================================
+    event DonationTokenPurchased(address indexed donor, uint256 coinAmount, uint256 tokenAmount);
+    event DonatedToRegion(uint256 indexed donationId, address indexed donor, uint256 indexed regionId, uint256 amount);
+    event RegionDonationCancelled(uint256 indexed donationId, address indexed donor);
+    event RegionDonationConfirmed(uint256 indexed donationId, uint256 indexed regionId, uint256 amount);
+    event RegionCarryOver(uint256 indexed regionId, uint256 totalAmount);
+    event RegionDistributed(uint256 indexed regionId, uint256 totalAmount, uint256 perPerson, uint256 leftoverAmount);
+    event AllocationExpired(uint256 indexed regionId, address indexed beneficiary, uint256 unusedAmount);
+    event Spent(uint256 indexed spendId, address indexed beneficiary, address indexed merchant, uint256 regionId, uint256 amount);
+    event SpendCancelled(uint256 indexed spendId, address indexed initiator);
+    event SettlementRequested(uint256 indexed settlementId, address indexed merchant, uint256 amount);
+    event SettlementApproved(uint256 indexed settlementId);
+    event SettlementPaid(uint256 indexed settlementId, address indexed merchant, uint256 totalAmount);
+
+    // ==========================================
+    // 5. 접근 제어자(Modifiers)
+    // ==========================================
+    
+    // 플랫폼 관리자 혹은 PLATFORM 역할이 부여된 주소만 호출 가능하게 제한합니다.
+    modifier onlyPlatform() {
+        require(msg.sender == platformAdmin || roles[msg.sender] == Role.PLATFORM, unicode"Unauthorized: Platform only (플랫폼 권한만 가능합니다)");
+        _;
+    }
+
+    // 지정된 특정 역할(DONOR, BENEFICIARY, MERCHANT 등)을 가진 주소만 호출 가능하게 제한합니다.
+    modifier onlyRole(Role _role) {
+        require(roles[msg.sender] == _role, unicode"Unauthorized: Invalid role (허가되지 않은 역할입니다)");
+        _;
+    }
+
+    /**
+     * @notice 컨트랙트를 배포할 때 초기화 합니다.
+     * @param _tokenAddress 배포된 기부 전용 ERC20 토큰의 주소
+     */
+    constructor(address _tokenAddress) {
+        platformAdmin = msg.sender;
+        roles[msg.sender] = Role.PLATFORM;
+        donationToken = IDonationToken(_tokenAddress);
+    }
+
+    // ==========================================
+    // 6. 외부 공개 함수들 (External/Public Interfaces)
+    // ==========================================
+
+    /// @notice 기부금 교환 비율을 새로 설정합니다 (플랫폼 전용).
+    /// @param _rate 1 코인당 발행해줄 기부 토큰 개수
+    function setRate(uint256 _rate) external onlyPlatform {
+        rate = _rate;
+    }
+
+    /// @notice 특정 지갑 주소에 역할을 부여합니다 (플랫폼 전용).
+    /// @param account 역할을 부여할 지갑 주소
+    /// @param role 부여할 역할 (예: Role.DONOR, Role.MERCHANT 등)
+    function setRole(address account, Role role) external onlyPlatform {
+        roles[account] = role;
+    }
+
+    /// @notice 특정 지역의 기부 풀(Region Pool)을 초기화하고 활성화합니다 (플랫폼 전용).
+    /// @param regionId 지역 구분을 위한 ID (예: 법정동 단위 등)
+    /// @param minThreshold 기부금이 실제 수혜자에게 배분되기 위한 최소 모집 목표액
+    function setupRegionPool(uint256 regionId, uint256 minThreshold) external onlyPlatform {
+        regionPools[regionId] = RegionPool({
+            minThreshold: minThreshold,
+            currentBalance: 0,
+            carryOverBalance: 0,
+            active: true
+        });
+    }
+
+    /* ------------------------------------------
+       A. 기부 흐름 (Donation Flow)
+    ------------------------------------------ */
+    
+    /// @notice 기부자가 웹/앱에서 원화(PG)로 결제한 것이 확인되면, 플랫폼(백엔드)이 호출하여 토큰을 발행해줍니다.
+    /// @dev 이 트랜잭션의 가스비는 API를 호출하는 백엔드 관리자 지갑에서 지불됩니다.
+    /// @param donor 토큰을 수령할 기부자의 지갑 주소
+    /// @param amount 토큰 수량 (예: 1원 = 1토큰)
+    function buyDonationToken(address donor, uint256 amount) external onlyPlatform nonReentrant {
+        require(amount > 0, unicode"Zero amount (발행할 토큰이 0보다 커야 합니다)");
+        
+        // 기부자에게 토큰 발행
+        donationToken.mint(donor, amount);
+        
+        // 두번째 파라미터(코인송금액)는 0으로 처리하거나, 추후 이벤트를 수정할 수 있습니다.
+        emit DonationTokenPurchased(donor, 0, amount);
+    }
+
+    /// @notice 기부자가 자신이 보유한 기부 토큰을 특정 지역의 풀로 보냅니다.
+    /// @dev 기부자는 이 함수 호출 전에 토큰 컨트랙트에서 이 플랫폼 컨트랙트로 `approve`를 먼저 해두어야 합니다.
+    /// @param regionId 기부금을 보낼 지역 ID
+    /// @param amount 보낼 기부 토큰의 수량
+    function donateToRegion(uint256 regionId, uint256 amount) external nonReentrant {
+        require(regionPools[regionId].active, unicode"Region inactive (해당 지역 풀이 비활성화 상태입니다)");
+        require(amount > 0, unicode"Zero amount (기부액은 0보다 커야 합니다)");
+
+        // 기부자의 토큰을 플랫폼 컨트랙트가 가져옵니다. (transferFrom 호출)
+        require(donationToken.transferFrom(msg.sender, address(this), amount), unicode"Transfer failed (토큰 전송에 실패했습니다)");
+
+        regionDonationCounter++;
+        // 처음 기부하면 '대기(PENDING)' 상태가 됩니다.
+        regionDonations[regionDonationCounter] = RegionDonation({
+            donor: msg.sender,
+            regionId: regionId,
+            amount: amount,
+            status: DonationStatus.PENDING
+        });
+
+        emit DonatedToRegion(regionDonationCounter, msg.sender, regionId, amount);
+    }
+
+    /// @notice 기부가 확정되기 전(PENDING 상태)에 기부를 취소하고 토큰을 돌려받습니다.
+    /// @param donationId 취소하려는 기부 내역 ID
+    function cancelRegionDonation(uint256 donationId) external nonReentrant {
+        RegionDonation storage d = regionDonations[donationId];
+        require(d.donor == msg.sender, unicode"Not owner (해당 기부의 당사자가 아닙니다)");
+        require(d.status == DonationStatus.PENDING, unicode"Not cancellable (취소할 수 없는 상태입니다)");
+
+        // 상태를 취소 상태로 업데이트
+        d.status = DonationStatus.CANCELLED;
+        
+        // 맡겨둔 기부 토큰을 기부자에게 환불 처리
+        require(donationToken.transfer(msg.sender, d.amount), unicode"Transfer failed (토큰 전송에 실패했습니다)");
+
+        emit RegionDonationCancelled(donationId, msg.sender);
+    }
+
+    /// @notice 플랫폼이 대기 상태인 기부를 최종적으로 확정(CONFIRMED)하여 해당 지역 풀의 잔액에 더합니다.
+    /// @param donationId 확정할 기부 내역 ID
+    function confirmRegionDonation(uint256 donationId) external onlyPlatform {
+        RegionDonation storage d = regionDonations[donationId];
+        require(d.status == DonationStatus.PENDING, unicode"Not pending (대기 상태의 기부만 확정할 수 있습니다)");
+
+        // 상태를 확정으로 업데이트
+        d.status = DonationStatus.CONFIRMED;
+
+        // 지역 풀의 현재 잔액(currentBalance)에 기부액 추가
+        RegionPool storage pool = regionPools[d.regionId];
+        pool.currentBalance += d.amount;
+
+        emit RegionDonationConfirmed(donationId, d.regionId, d.amount);
+    }
+
+    /* ------------------------------------------
+       B. 지역 분배 및 만료 처리 (Distribution & Expiry)
+    ------------------------------------------ */
+    
+    /// @notice 모인 지역 풀의 기부금을 최소 금액 충족 여부에 따라 N/1로 수혜자들에게 배분하거나, 미달 시 다음 달로 이월시킵니다.
+    /// @param regionId 처리할 지역 ID
+    /// @param beneficiaries 분배를 받을 수혜자들의 주소 목록
+    /// @param expiresAt 배분된 토큰의 사용 기한(만료 타임스탬프)
+    function processRegion(uint256 regionId, address[] calldata beneficiaries, uint256 expiresAt) external onlyPlatform {
+        RegionPool storage pool = regionPools[regionId];
+
+        // 1. 기존 수혜자들에게 배분되었지만 아직 만료 기간이 지난 돈들을 먼저 
+        //    지역 풀로 회수 처리합니다. (이를 통해 확보된 금액도 이번 회차 분배에 합쳐짐)
+        for (uint256 i = 0; i < beneficiaries.length; i++) {
+             _reclaimExpired(regionId, beneficiaries[i]);
+        }
+
+        // 현재 잔액 + 저번 달 থেকে 이월된 잔액의 총합
+        uint256 total = pool.currentBalance + pool.carryOverBalance;
+
+        // 2. 최소 달성 목표액(minThreshold)에 도달했는지 확인
+        if (total < pool.minThreshold) {
+            // 미달 시 전액을 다시 이월(carry over)금액으로 묶어두고 종료함
+            pool.carryOverBalance = total;
+            pool.currentBalance = 0;
+            emit RegionCarryOver(regionId, total);
+            return;
+        }
+
+        // 3. 목표액 도달 시 수혜자 수만큼 공평하게 분배 진행
+        uint256 n = beneficiaries.length;
+        require(n > 0, unicode"No beneficiaries (수혜자 목록이 비어있습니다)");
+
+        uint256 perPerson = total / n;                  // 1인당 배분액
+        uint256 leftover = total - (perPerson * n);       // 나눗셈 후 생기는 짜투리 잔액
+
+        // 수혜자들의 배분 상태(Allocation)를 업데이트함 
+        for (uint256 i = 0; i < n; i++) {
+            Allocation storage alloc = allocations[regionId][beneficiaries[i]];
+            
+            alloc.totalAllocated += perPerson; // 누적 한도에 추가 배분
+            alloc.expiresAt = expiresAt;       // 새 만료일 설정
+            alloc.exists = true;               // 계정 활성 상태 부여
+        }
+
+        // 짜투리 잔액은 지역 풀에 남겨 다음에 쓰이도록 함
+        pool.currentBalance = leftover;
+        pool.carryOverBalance = 0;
+
+        emit RegionDistributed(regionId, total, perPerson, leftover);
+    }
+
+    /// @notice 수혜자의 만료된 토큰을 지역 풀로 귀속시키는 외부 수동 호출용 함수 (플랫폼 운영자용)
+    function reclaimExpired(uint256 regionId, address beneficiary) external onlyPlatform {
+        _reclaimExpired(regionId, beneficiary);
+    }
+
+    /// @dev 내부적으로 수혜자의 만료된 미사용 토큰을 계산하고 풀 잔고로 되돌려줍니다.
+    function _reclaimExpired(uint256 regionId, address beneficiary) internal {
+        Allocation storage alloc = allocations[regionId][beneficiary];
+
+        // 배정받은 적이 없거나, 아직 만료 기간이 지나지 않았다면 함수 종료
+        if (!alloc.exists) return;
+        if (alloc.expiresAt > block.timestamp) return; 
+
+        // 사용하고 남은 미사용액 (unused) 계산
+        uint256 unused = alloc.totalAllocated - alloc.spent;
+        if (unused > 0) {
+            // 남은 금액을 해당 지역 풀 잔고에 반환시킴
+            RegionPool storage pool = regionPools[regionId];
+            pool.currentBalance += unused;
+        }
+
+        // 배당금 초기화: 썼던 만큼을 총 할당액으로 세팅 (가용 잔고 0으로 만듦)
+        alloc.totalAllocated = alloc.spent; 
+        alloc.exists = false;
+
+        emit AllocationExpired(regionId, beneficiary, unused);
+    }
+
+    /* ------------------------------------------
+       C. 결제 및 취소 (수혜자 <-> 상점) (Spend & Cancel)
+    ------------------------------------------ */
+    
+    /// @notice 수혜자가 할당 받은 예산 내에서 승인된 가맹점(상점)에 토큰 결제를 처리합니다.
+    /// @param regionId 자금을 배분받은 지역 풀 ID
+    /// @param merchant 결제할 상점의 주소
+    /// @param amount 결제할 금액
+    function spendAtMerchant(uint256 regionId, address merchant, uint256 amount) external onlyRole(Role.BENEFICIARY) nonReentrant {
+        require(roles[merchant] == Role.MERCHANT, unicode"Not merchant (결제 대상이 상점으로 등록되지 않았습니다)");
+
+        Allocation storage alloc = allocations[regionId][msg.sender];
+        require(alloc.exists, unicode"No allocation (배정된 기부금이 없습니다)");
+        require(block.timestamp <= alloc.expiresAt, unicode"Allocation expired (이용 기간이 만료되었습니다)");
+
+        // 잔여 가용액 확인 (총 할당액 - 기사용액)
+        uint256 available = alloc.totalAllocated - alloc.spent;
+        require(available >= amount, unicode"Insufficient allocation (결제 잔액이 부족합니다)");
+
+        // 수혜자의 사용된 금액(spent) 증가 및 상점의 누적수익(accrued) 증가
+        alloc.spent += amount;
+        merchantAccrued[merchant] += amount;
+
+        // 결제 내역 기록
+        spendCounter++;
+        spends[spendCounter] = Spend({
+            beneficiary: msg.sender,
+            merchant: merchant,
+            regionId: regionId,
+            amount: amount,
+            timestamp: block.timestamp,
+            status: SpendStatus.SUCCESS
+        });
+
+        emit Spent(spendCounter, msg.sender, merchant, regionId, amount);
+    }
+
+    /// @notice 이미 완료된 결제를 취소하여 수혜자의 잔고를 복구하고, 상점의 누적수익을 차감합니다.
+    /// @param spendId 취소할 결제 내역 ID
+    function cancelSpend(uint256 spendId) external nonReentrant {
+        Spend storage s = spends[spendId];
+        require(s.status == SpendStatus.SUCCESS, unicode"Not cancellable (취소할 수 없는 결제상태입니다)");
+
+        // 결제를 한 수혜자 본인, 상점, 혹은 플랫폼 관리자만이 취소 요청을 할 수 있습니다.
+        bool isBeneficiary = (msg.sender == s.beneficiary);
+        bool isMerchant = (msg.sender == s.merchant);
+        bool isPlatform = (msg.sender == platformAdmin || roles[msg.sender] == Role.PLATFORM);
+        
+        require(isBeneficiary || isMerchant || isPlatform, unicode"Not authorized (취소 권한이 없습니다)");
+
+        // 상태를 취소로 변경
+        s.status = SpendStatus.CANCELLED;
+
+        // 롤백을 위해 수혜자의 할당량 정보 가져옴
+        Allocation storage alloc = allocations[s.regionId][s.beneficiary];
+        require(alloc.exists, unicode"Allocation missing (할당량 정보가 누락되었습니다)");
+
+        // 결제 무효 처리: 수혜자의 기이용액은 차감(-)시키고, 상점의 누적금액도 차감(-)
+        alloc.spent -= s.amount;
+        merchantAccrued[s.merchant] -= s.amount;
+
+        emit SpendCancelled(spendId, msg.sender);
+    }
+
+    /* ------------------------------------------
+       D. 정산 프로세스 (상점 -> 플랫폼) (Settlement Process)
+    ------------------------------------------ */
+    
+    /// @notice 상점이 결제로 올린 누적수익 중 정산을 플랫폼 측에 요청합니다.
+    /// @param amount 정산 신청할 토큰 금액 (부분 신청 가능)
+    function requestSettlement(uint256 amount) external onlyRole(Role.MERCHANT) nonReentrant {
+        require(merchantAccrued[msg.sender] >= amount, unicode"Insufficient accrued (요청하신 정산 금액보다 누적 수익이 적습니다)");
+
+        // 선제적으로 상점의 누적 잔고를 깎아둡니다 
+        merchantAccrued[msg.sender] -= amount;
+
+        // 새로운 정산 요청서 생성
+        settlementCounter++;
+        settlements[settlementCounter] = Settlement({
+            merchant: msg.sender,
+            totalAmount: amount,
+            createdAt: block.timestamp,
+            status: SettlementStatus.REQUESTED
+        });
+
+        emit SettlementRequested(settlementCounter, msg.sender, amount);
+    }
+
+    /// @notice 들어온 상점의 정산 요청 내역을 플랫폼 측에서 확인 후 '승인' 상태로 변경합니다.
+    /// @param settlementId 정산 요청 ID
+    function approveSettlement(uint256 settlementId) external onlyPlatform {
+        Settlement storage st = settlements[settlementId];
+        require(st.status == SettlementStatus.REQUESTED, unicode"Not requested (정산 요청된 상태가 아닙니다)");
+
+        st.status = SettlementStatus.APPROVED;
+        emit SettlementApproved(settlementId);
+    }
+
+    /// @notice 승인된 정산 요청에 대해 오프체인(원화) 지급이 완료되었음을 확인하고, 해당하는 기부 토큰을 소각합니다.
+    /// @param settlementId 정산 요청 ID
+    function paySettlement(uint256 settlementId) external onlyPlatform nonReentrant {
+        Settlement storage st = settlements[settlementId];
+        require(st.status == SettlementStatus.APPROVED, unicode"Not approved (이미 승인된 정산만 지급할 수 있습니다)");
+
+        // 상태를 '지급완료(PAID)'로 기록
+        st.status = SettlementStatus.PAID;
+        
+        // 오프체인 원화 정산이 완료되었으므로, 플랫폼 컨트랙트가 보관 중인 해당 토큰을 소각(Burn) 처리
+        donationToken.burn(address(this), st.totalAmount);
+
+        emit SettlementPaid(settlementId, st.merchant, st.totalAmount);
+    }
+
+    /// @notice 사용자들이 기부 시 보내왔던 이더리움/매틱(Native Coin) 잔고를 플랫폼 지갑으로 이체합니다.
+    function withdrawPlatformFunds() external onlyPlatform {
+        uint256 balance = address(this).balance;
+        require(balance > 0, unicode"No funds (출금할 자금이 없습니다)");
+        
+        (bool success, ) = payable(platformAdmin).call{value: balance}("");
+        require(success, unicode"Withdraw failed (출금에 실패했습니다)");
+    }
+}
