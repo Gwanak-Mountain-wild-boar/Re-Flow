@@ -147,9 +147,9 @@ npx hardhat run scripts/deploy.js --network localhost
 ```
 *Tip: 이제 스크립트 실행 시 출력된 배포 주소(Contract Address)가 Frontend의 `.env` 파일 `VITE_CONTRACT_ADDRESS` 에 자동으로 덮어쓰기 됩니다! 복사/붙여넣기 할 필요 없습니다.*
 
-### 3) Backend 실행 (`/Backend`)
+### 3) Backend 실행 (`/backend`)
 ```bash
-cd Backend
+cd backend
 # (옵션) 빌드 및 테스트 확인
 ./gradlew clean build 
 
@@ -158,9 +158,9 @@ cd Backend
 ```
 *Windows의 경우 `./gradlew` 대신 `.\gradlew.bat` 사용*
 
-### 4) FDS 실행 (`/FDS`)
+### 4) FDS 실행 (`/fds`)
 ```bash
-cd FDS
+cd fds
 # 가상환경 생성 및 활성화 (초기 1회)
 python -m venv .venv
 
@@ -177,9 +177,9 @@ uvicorn app.main:app --reload --port 8000
 ```
 *Tip: 브라우저에서 `http://localhost:8000/docs` 로 접속하여 API 문서를 확인할 수 있습니다.*
 
-### 5) Frontend 실행 (`/Frontend`)
+### 5) Frontend 실행 (`/frontend`)
 ```bash
-cd Frontend
+cd frontend
 # 의존성 설치 (초기 1회)
 npm install
 
