@@ -50,13 +50,14 @@ public class Transaction {
     private LocalDateTime createdAt;
 
     public enum TransactionType {
-        ISSUANCE,
-        EXCHANGE,
-        DONATION,
-        DONATION_CANCELLATION,
-        PAYMENT,
-        DISTRIBUTION,
-        CARRYOVER,
-        EXPIRATION
+        ISSUANCE, // 발급 (생성->기부자)
+        EXCHANGE, // 환전 (기부자->소각)
+        DONATION, // 기부 (기부자->지역)
+        DONATION_CANCELLATION, // 기부취소 (지역->기부자)
+        PAYMENT, // 결제 (수혜자->가게)
+        DISTRIBUTION, // 분배 (지역->수혜자)
+        CARRYOVER, // 이월 (지역->지역)
+        EXPIRATION, // 만료 (수혜자->지역)
+        SETTLEMENT // 정산 (가게->소각)
     }
 }
