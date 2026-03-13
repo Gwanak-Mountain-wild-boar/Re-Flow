@@ -1,8 +1,5 @@
 pipeline {
     agent any
-    tools {
-        nodejs 'Node.js 20'
-    }
 
     // ───────────────────────────────────────────────────────────
     // 환경 변수 (Jenkins Credentials)
@@ -53,22 +50,27 @@ pipeline {
         // ═══════════════════════════════════════════════════════
         stage('Build Frontend') {
             steps {
-                dir('frontend') {
-                    sh '''
-                        echo "📝 [FE] 환경변수 생성..."
-                        # 필요한 경우 여기에 VITE_ 변수들을 세팅
-                        cat > .env.production << EOF
+                sh '''
+                    echo "📝 [FE] 환경변수 생성..."
+                    cat > frontend/.env.production << EOF
 # VITE_API_URL=${DOMAIN_NAME}
 EOF
-                        
-                        echo "📦 [FE] npm 설치..."
-                        npm ci --legacy-peer-deps
-                        
-                        echo "🔨 [FE] 빌드..."
-                        npm run build
-                    '''
-                    echo "✅ [FE] 빌드 완료"
-                }
+
+                    echo "📦 [FE] Node 컨테이너에서 npm 설치..."
+                    docker run --rm \
+                      -v "$WORKSPACE/frontend:/app" \
+                      -w /app \
+                      node:20-alpine \
+                      sh -c "npm ci --legacy-peer-deps"
+
+                    echo "🔨 [FE] Node 컨테이너에서 빌드..."
+                    docker run --rm \
+                      -v "$WORKSPACE/frontend:/app" \
+                      -w /app \
+                      node:20-alpine \
+                      sh -c "npm run build"
+                '''
+                echo "✅ [FE] 빌드 완료"
             }
         }
 
