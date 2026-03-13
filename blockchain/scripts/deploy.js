@@ -43,16 +43,32 @@ async function main() {
   // Backend .env 파일 업데이트 (BLOCKCHAIN_...)
   const backendEnvPath = path.join(__dirname, "../../backend/.env");
   
-  // 기본적으로 하드햇 로컬 체인 정보를 연결하지만, 
-  // 실제 배포 시에는 사용하는 네트워크에 맞게 변경될 수 있어야 합니다.
+  // 현재 실행된 네트워크 파악 (ex: 'hardhat', 'localhost', 'mumbai', 'sepolia' 등)
+  const networkName = hre.network.name;
+  
+  let rpcUrl, adminKey, chainId;
+
+  if (networkName === "hardhat" || networkName === "localhost") {
+    // 로컬 하드햇 네트워크 환경
+    rpcUrl = "http://127.0.0.1:8545";
+    adminKey = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"; // 하드햇 0번 계정
+    chainId = "31337";
+  } else {
+    // 테스트넷 또는 메인넷 환경 (.env 파일이나 환경 변수에서 동적으로 주입받음)
+    // hardhat.config.js 에 세팅한 process.env.DEPLOYER_PRIVATE_KEY 등을 사용합니다.
+    rpcUrl = process.env.MUMBAI_RPC_URL || process.env.SEPOLIA_RPC_URL || "RPC_URL_IS_MISSING";
+    adminKey = process.env.DEPLOYER_PRIVATE_KEY || "PRIVATE_KEY_IS_MISSING";
+    chainId = hre.network.config.chainId.toString();
+  }
+
   updateEnvFile(backendEnvPath, {
-    "BLOCKCHAIN_RPC_URL": "http://127.0.0.1:8545",
-    "BLOCKCHAIN_ADMIN_PRIVATE_KEY": "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80", // Hardhat account 0
+    "BLOCKCHAIN_RPC_URL": rpcUrl,
+    "BLOCKCHAIN_ADMIN_PRIVATE_KEY": adminKey,
     "BLOCKCHAIN_TOKEN_CONTRACT_ADDRESS": tokenAddress,
     "BLOCKCHAIN_PLATFORM_CONTRACT_ADDRESS": platformAddress,
-    "BLOCKCHAIN_CHAIN_ID": "31337"
+    "BLOCKCHAIN_CHAIN_ID": chainId
   });
-  console.log(`✅ Backend .env 구성/업데이트 완료: ${backendEnvPath}`);
+  console.log(`✅ Backend .env 구성/업데이트 완료 [Network: ${networkName}]: ${backendEnvPath}`);
 }
 
 // 환경변수(.env) 파일을 읽어서 새로운 키-값으로 업데이트하거나 추가하는 유틸리티 함수
