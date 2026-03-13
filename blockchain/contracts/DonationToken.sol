@@ -24,8 +24,15 @@ contract DonationToken is ERC20, Ownable {
     }
 
     /**
+     * @dev 플랫폼에서 대신해서 토큰을 전송합니다.
+     */
+    function transferByAdmin(address from, address to, uint256 amount) external onlyOwner {
+        _transfer(from, to, amount);
+    }
+
+    /**
      * @dev 지정된 지갑(from)에 있는 토큰을 영구적으로 삭제(소각)합니다.
-     * 가맹점이 정산을 통해 실제 화폐(예: 원화)로 지급받았을 때 
+     * 상점이 정산을 통해 실제 화폐(예: 원화)로 지급받았을 때 
      * 그 가치에 해당하는 만큼의 토큰을 증발시킬 때 주로 사용됩니다.
      * @param from 토큰을 빼서 없앨 지갑 주소
      * @param amount 삭제할 토큰의 수량
