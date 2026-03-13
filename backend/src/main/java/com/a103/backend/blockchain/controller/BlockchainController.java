@@ -20,7 +20,7 @@ import java.math.BigInteger;
 @Slf4j
 @Tag(name = "Blockchain Internal API", description = "블록체인 스마트 컨트랙트 제어용 내부 API (타 도메인 서버에서 호출)")
 @RestController
-@RequestMapping("/api/blockchain")
+@RequestMapping("/blockchain")
 @RequiredArgsConstructor
 public class BlockchainController {
 

@@ -82,15 +82,6 @@ public class BlockchainManagerService {
     }
 
     /**
-     * 유저의 Private Key로 직접 트랜잭션을 발생시킵니다.
-     */
-    private String sendUserTransaction(String privateKey, String contractAddress, Function function) throws Exception {
-        Credentials userCreds = Credentials.create(privateKey);
-        RawTransactionManager userManager = new RawTransactionManager(web3j, userCreds, chainId);
-        return sendTransactionWithCredentials(contractAddress, function, userManager);
-    }
-
-    /**
      * 지정된 TransactionManager를 통해 실제 트랜잭션을 네트워크에 브로드캐스트합니다.
      */
     private String sendTransactionWithCredentials(String contractAddress, Function function, TransactionManager manager) throws Exception {
@@ -183,7 +174,7 @@ public class BlockchainManagerService {
         return sendAdminTransaction(platformAddress, function);
     }
 
-public static class TxResult {
+    public static class TxResult {
         public final String txHash;
         public final Long id;
         public TxResult(String txHash, Long id) {
@@ -521,7 +512,7 @@ public static class TxResult {
         
         BigInteger totalAllocated = (BigInteger) result.get(0).getValue();
         BigInteger spent = (BigInteger) result.get(1).getValue();
-        BigInteger expiresAt = (BigInteger) result.get(2).getValue();
+        // BigInteger expiresAt = (BigInteger) result.get(2).getValue();
         boolean exists = (Boolean) result.get(3).getValue();
         
         if (!exists) return BigInteger.ZERO;
