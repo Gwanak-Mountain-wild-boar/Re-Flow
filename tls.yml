@@ -1,0 +1,4 @@
+tls:
+  certificates:
+    - certFile: "/etc/letsencrypt/live/p.ssafy.io/fullchain.pem"
+      keyFile: "/etc/letsencrypt/live/p.ssafy.io/privkey.pem"
