@@ -50,26 +50,28 @@ pipeline {
         // ═══════════════════════════════════════════════════════
         stage('Build Frontend') {
             steps {
-                sh '''
-                    echo "📝 [FE] 환경변수 생성..."
-                    cat > frontend/.env.production << EOF
+                dir('frontend') {
+                    sh '''
+                        echo "📝 [FE] 환경변수 생성..."
+                        cat > .env.production << EOF
 # VITE_API_URL=${DOMAIN_NAME}
 EOF
 
-                    echo "📦 [FE] Node 컨테이너에서 npm 설치..."
-                    docker run --rm \
-                      -v "$WORKSPACE/frontend:/app" \
-                      -w /app \
-                      node:20-alpine \
-                                            sh -c "if [ -f package-lock.json ]; then npm ci --legacy-peer-deps; else npm install --legacy-peer-deps; fi"
+                        echo "📦 [FE] Node 컨테이너에서 npm 설치..."
+                        docker run --rm \
+                          -v "$(pwd):/app" \
+                          -w /app \
+                          node:20-alpine \
+                          sh -c "if [ -f package-lock.json ]; then npm ci --legacy-peer-deps; else npm install --legacy-peer-deps; fi"
 
-                    echo "🔨 [FE] Node 컨테이너에서 빌드..."
-                    docker run --rm \
-                      -v "$WORKSPACE/frontend:/app" \
-                      -w /app \
-                      node:20-alpine \
-                      sh -c "npm run build"
-                '''
+                        echo "🔨 [FE] Node 컨테이너에서 빌드..."
+                        docker run --rm \
+                          -v "$(pwd):/app" \
+                          -w /app \
+                          node:20-alpine \
+                          sh -c "npm run build"
+                    '''
+                }
                 echo "✅ [FE] 빌드 완료"
             }
         }
