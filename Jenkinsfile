@@ -61,7 +61,7 @@ EOF
                       -v "$WORKSPACE/frontend:/app" \
                       -w /app \
                       node:20-alpine \
-                      sh -c "npm ci --legacy-peer-deps"
+                                            sh -c "if [ -f package-lock.json ]; then npm ci --legacy-peer-deps; else npm install --legacy-peer-deps; fi"
 
                     echo "🔨 [FE] Node 컨테이너에서 빌드..."
                     docker run --rm \
