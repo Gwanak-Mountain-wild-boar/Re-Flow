@@ -1,7 +1,8 @@
 pipeline {
     agent any
     tools {
-        nodejs 'Node.js 20' // 젠킨스 내부 플러그인 도구 사용 복구
+        nodejs 'Node.js 20' 
+        jdk 'jdk-17'
     }
 
     // ───────────────────────────────────────────────────────────
