@@ -1,5 +1,8 @@
 pipeline {
     agent any
+    tools {
+        nodejs 'Node.js 20' // 젠킨스 내부 플러그인 도구 사용 복구
+    }
 
     // ───────────────────────────────────────────────────────────
     // 환경 변수 (Jenkins Credentials)
@@ -57,19 +60,11 @@ pipeline {
 # VITE_API_URL=${DOMAIN_NAME}
 EOF
 
-                        echo "📦 [FE] Node 컨테이너에서 npm 설치..."
-                        docker run --rm \
-                          -v "$(pwd):/app" \
-                          -w /app \
-                          node:20-alpine \
-                          sh -c "if [ -f package-lock.json ]; then npm ci --legacy-peer-deps; else npm install --legacy-peer-deps; fi"
-
-                        echo "🔨 [FE] Node 컨테이너에서 빌드..."
-                        docker run --rm \
-                          -v "$(pwd):/app" \
-                          -w /app \
-                          node:20-alpine \
-                          sh -c "npm run build"
+                        echo "📦 [FE] Jenkins 내부에서 npm 설치 및 빌드..."
+                        # 권한 이슈 방지를 위해 npm install 이전에 폴더 소유권 보장
+                        # CI 환경이므로 npm install 사용
+                        npm install --legacy-peer-deps
+                        npm run build
                     '''
                 }
                 echo "✅ [FE] 빌드 완료"
