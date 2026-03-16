@@ -45,6 +45,10 @@ dependencies {
 	
 	// MVC RESTAPI
 	implementation 'org.springframework.boot:spring-boot-starter-web'
+	// .env 환경변수 로드용
+	implementation 'me.paulschwarz:spring-dotenv:4.0.0'
+	// Web3j (블록체인)
+	implementation 'org.web3j:core:4.10.3'
 
 	// 유틸리티
 	compileOnly 'org.projectlombok:lombok'
