@@ -1,25 +1,30 @@
 package com.a103.backend.blockchain.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 @Data
+@NoArgsConstructor
 @AllArgsConstructor
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public class BlockchainTxResponse {
-    private boolean success;
-    private String txHash;
-    private Long id; // Generic ID for returns like donationId, spendId, settlementId, etc.
+    private boolean status;
+    private String transactionHash;
     private String error;
 
     public static BlockchainTxResponse success(String txHash) {
-        return new BlockchainTxResponse(true, txHash, null, null);
-    }
-
-    public static BlockchainTxResponse success(String txHash, Long id) {
-        return new BlockchainTxResponse(true, txHash, id, null);
+        BlockchainTxResponse r = new BlockchainTxResponse();
+        r.status = true;
+        r.transactionHash = txHash;
+        return r;
     }
 
     public static BlockchainTxResponse fail(String error) {
-        return new BlockchainTxResponse(false, null, null, error);
+        BlockchainTxResponse r = new BlockchainTxResponse();
+        r.status = false;
+        r.error = error;
+        return r;
     }
 }

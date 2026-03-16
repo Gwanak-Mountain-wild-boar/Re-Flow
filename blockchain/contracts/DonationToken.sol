@@ -14,6 +14,14 @@ contract DonationToken is ERC20, Ownable {
     constructor() ERC20("Donation Token", "DNT") Ownable(msg.sender) {}
 
     /**
+     * @dev 1토큰 = 1,000 최소단위. 즉 결제금액 1,000원 = 1.000 DNT 토큰.
+     *      500원 결제 시 0.500 DNT로 소수점 단위 분할이 가능합니다.
+     */
+    function decimals() public pure override returns (uint8) {
+        return 3;
+    }
+
+    /**
      * @dev 지정된 지갑(to)에 새로운 토큰을 발행합니다.
      * 컨트랙트의 관리자(owner, 즉 플랫폼)만 호출할 수 있습니다.
      * @param to 토큰을 받을 기부자의 지갑 주소

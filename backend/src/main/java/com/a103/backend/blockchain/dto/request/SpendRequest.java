@@ -5,15 +5,15 @@ import lombok.Data;
 
 @Data
 public class SpendRequest {
-    @Schema(description = "식사한 수혜아동의 수탁형 지갑 개인키 (내부 통신용)", example = "0xChildPrivateKey...")
-    private String privateKey;
+    @Schema(description = "결제하는 수혜자 지갑 주소", example = "0xBeneficiaryWallet")
+    private String beneficiary;
 
-    @Schema(description = "상점 지갑 주소", example = "0xStoreWalletAddress")
-    private String storeAddress;
-
-    @Schema(description = "소속 지역 ID", example = "101")
+    @Schema(description = "지역 ID", example = "11010")
     private long regionId;
 
-    @Schema(description = "결제된 금액", example = "8000")
+    @Schema(description = "토큰을 받을 상점 지갑 주소", example = "0xStoreWallet")
+    private String store;
+
+    @Schema(description = "결제할 토큰 수", example = "8000")
     private String amount;
 }

@@ -193,15 +193,14 @@ contract DonationPlatform is ReentrancyGuard {
     /// @notice 기부자가 웹/앱에서 원화(PG)로 결제한 것이 확인되면, 플랫폼(백엔드)이 호출하여 토큰을 발행해줍니다.
     /// @dev 이 트랜잭션의 가스비는 API를 호출하는 백엔드 관리자 지갑에서 지불됩니다.
     /// @param donor 토큰을 수령할 기부자의 지갑 주소
-    /// @param amount 토큰 수량 (예: 1원 = 1토큰)
+    /// @param amount 결제 금액 (원화). 1,000원 = 1.000 DNT (decimals=3 적용)
     function buyDonationToken(address donor, uint256 amount) external onlyPlatform nonReentrant {
         require(amount > 0, unicode"Zero amount (발행할 토큰이 0보다 커야 합니다)");
         
-        // 기부자에게 토큰 발행
+        // 기부자에게 토큰 발행 (amount 단위 = 원화 = 최소 토큰 단위, 1,000 units = 1.000 토큰)
         donationToken.mint(donor, amount);
         
-        // 두번째 파라미터(코인송금액)는 0으로 처리하거나, 추후 이벤트를 수정할 수 있습니다.
-        emit DonationTokenPurchased(donor, 0, amount);
+        emit DonationTokenPurchased(donor, amount, amount);
     }
 
     /// @notice 기부자가 자신이 보유한 기부 토큰을 특정 지역의 풀로 보냅니다.

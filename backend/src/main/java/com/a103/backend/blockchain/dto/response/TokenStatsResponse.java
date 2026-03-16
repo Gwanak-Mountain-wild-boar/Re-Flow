@@ -8,5 +8,5 @@ import lombok.Data;
 public class TokenStatsResponse {
     private String totalMinted;
     private String totalBurned;
-    private String currentSupply;
+    private String distributedToRegions;  // processRegion으로 수혜자에게 분배된 누적 금액
 }

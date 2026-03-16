@@ -32,8 +32,12 @@ async function main() {
   // 환경변수 업데이트 (.env 파일 생성 및 수정)
   // =====================================
 
+  // Docker 컨테이너 내부에서는 /project(볼륨 마운트), 로컬에서는 상대경로 사용
+  const isDocker = fs.existsSync('/project');
+  const projectRoot = isDocker ? '/project' : path.join(__dirname, '../..');
+
   // Frontend .env 파일 업데이트 (VITE_...)
-  const frontendEnvPath = path.join(__dirname, "../../frontend/.env");
+  const frontendEnvPath = path.join(projectRoot, "frontend/.env");
   updateEnvFile(frontendEnvPath, {
     "VITE_CONTRACT_ADDRESS": platformAddress,
     "VITE_TOKEN_ADDRESS": tokenAddress
@@ -41,7 +45,7 @@ async function main() {
   console.log(`✅ Frontend .env 업데이트 완료: ${frontendEnvPath}`);
 
   // Backend .env 파일 업데이트 (BLOCKCHAIN_...)
-  const backendEnvPath = path.join(__dirname, "../../backend/.env");
+  const backendEnvPath = path.join(projectRoot, "backend/.env");
   
   // 현재 실행된 네트워크 파악 (ex: 'hardhat', 'localhost', 'mumbai', 'sepolia' 등)
   const networkName = hre.network.name;
@@ -49,13 +53,13 @@ async function main() {
   let rpcUrl, adminKey, chainId;
 
   if (networkName === "hardhat" || networkName === "localhost") {
-    // 로컬 하드햇 네트워크 환경
-    rpcUrl = "http://127.0.0.1:8545";
+    // backend/.env는 항상 localhost로 저장 (로컬 개발 기준)
+    // Docker 배포 환경에서는 docker-compose.app.yml이 BLOCKCHAIN_RPC_URL을 hardhat_node:8545로 오버라이드
+    rpcUrl = "http://localhost:8545";
     adminKey = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"; // 하드햇 0번 계정
     chainId = "31337";
   } else {
     // 테스트넷 또는 메인넷 환경 (.env 파일이나 환경 변수에서 동적으로 주입받음)
-    // hardhat.config.js 에 세팅한 process.env.DEPLOYER_PRIVATE_KEY 등을 사용합니다.
     rpcUrl = process.env.MUMBAI_RPC_URL || process.env.SEPOLIA_RPC_URL || "RPC_URL_IS_MISSING";
     adminKey = process.env.DEPLOYER_PRIVATE_KEY || "PRIVATE_KEY_IS_MISSING";
     chainId = hre.network.config.chainId.toString();
@@ -69,6 +73,8 @@ async function main() {
     "BLOCKCHAIN_CHAIN_ID": chainId
   });
   console.log(`✅ Backend .env 구성/업데이트 완료 [Network: ${networkName}]: ${backendEnvPath}`);
+  console.log(`🔑 TOKEN:    ${tokenAddress}`);
+  console.log(`🔑 PLATFORM: ${platformAddress}`);
 }
 
 // 환경변수(.env) 파일을 읽어서 새로운 키-값으로 업데이트하거나 추가하는 유틸리티 함수
