@@ -13,12 +13,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.math.BigInteger;
 
-/**
- * 백엔드 내부의 다른 마이크로 서비스들 (ex: 결제, 정산, 회원 등)에서
- * 블록체인 노드에 접근하기 위해 노출하는 내부용 (Internal) API 컨트롤러입니다.
- */
 @Slf4j
-@Tag(name = "Blockchain Internal API", description = "블록체인 스마트 컨트랙트 제어용 내부 API (타 도메인 서버에서 호출)")
+@Tag(name = "Blockchain Internal API", description = "블록체인 스마트 컨트랙트 제어용 내부 API")
 @RestController
 @RequestMapping("/blockchain")
 @RequiredArgsConstructor
@@ -26,7 +22,11 @@ public class BlockchainController {
 
     private final BlockchainManagerService blockchainService;
 
-    @Operation(summary = "논커스터디얼 지갑(주소) 발급", description = "서버에서 사용자를 대신해 블록체인 지갑(PrivateKey/Address)을 생성합니다. (결과를 DB에 안전하게 암호화하여 저장하세요)")
+    // ==========================================
+    // 지갑 관리
+    // ==========================================
+
+    @Operation(summary = "수탁형 지갑(주소) 발급", description = "블록체인 지갑(PrivateKey/Address) 생성")
     @PostMapping("/wallet/create")
     public ResponseEntity<WalletResponse> createWallet() {
         try {
@@ -38,11 +38,11 @@ public class BlockchainController {
         }
     }
 
-    @Operation(summary = "가상 지갑 역할 부여", description = "생성된 지갑에 플랫폼 스마트 컨트랙트 기반 역할(DONOR=1, BENEFICIARY=2, STORE=3)을 부여합니다.")
+    @Operation(summary = "지갑 역할 부여 (setRole)", description = "지갑에 역할(1:DONOR, 2:BENEFICIARY, 3:MERCHANT) 부여")
     @PostMapping("/wallet/role")
     public ResponseEntity<BlockchainTxResponse> assignRole(@RequestBody AssignRoleRequest req) {
         try {
-            String txHash = blockchainService.assignRole(req.getAddress(), req.getRoleId());
+            String txHash = blockchainService.assignRole(req.getAccount(), req.getRole());
             return ResponseEntity.ok(BlockchainTxResponse.success(txHash));
         } catch (Exception e) {
             log.error("Role Assignment Error", e);
@@ -50,80 +50,75 @@ public class BlockchainController {
         }
     }
 
-    @Operation(summary = "FIAT 결제 기반 토큰 민팅", description = "결제 완료 후 기부자의 지갑에 해당하는 만큼의 토큰을 발행합니다.")
+    @Operation(summary = "토큰 발급 (buyDonationToken)", description = "기부자의 지갑에 토큰 발행")
     @PostMapping("/mint")
-    public ResponseEntity<BlockchainTxResponse> mintTokens(@RequestBody MintRequest req) {
+    public ResponseEntity<MintTokenResponse> mintTokens(@RequestBody MintRequest req) {
         try {
-            log.info("API 요청 수신: 토큰 민팅 - 대상: {}, 금액: {}", req.getToAddress(), req.getFiatAmount());
-            String txHash = blockchainService.buyDonationTokenFIAT(req.getToAddress(), new BigInteger(req.getFiatAmount()));
-            return ResponseEntity.ok(BlockchainTxResponse.success(txHash));
+            return ResponseEntity.ok(blockchainService.buyDonationToken(req.getDonor(), new BigInteger(req.getAmount())));
         } catch (Exception e) {
             log.error("Minting Error", e);
-            return ResponseEntity.internalServerError().body(BlockchainTxResponse.fail(e.getMessage()));
+            return ResponseEntity.internalServerError().body(MintTokenResponse.fail(e.getMessage()));
         }
     }
 
-    @Operation(summary = "지역 기부 실행", description = "내부 원장 방식으로 기부자가 특정 지역 풀로 토큰을 기부합니다.")
+    @Operation(summary = "지역에 기부 (donateToRegion)", description = "기부자가 특정 지역 풀로 토큰 기부")
     @PostMapping("/donate/region")
-    public ResponseEntity<BlockchainTxResponse> donateToRegion(@RequestBody DonateRequest req) {
+    public ResponseEntity<DonateTxResponse> donateToRegion(@RequestBody DonateRequest req) {
         try {
-            BlockchainManagerService.TxResult result = blockchainService.donateToRegion(req.getPrivateKey(), req.getRegionId(), new BigInteger(req.getAmount()));
-            return ResponseEntity.ok(BlockchainTxResponse.success(result.txHash, result.id));
+            return ResponseEntity.ok(blockchainService.donateToRegion(req.getDonor(), req.getRegionId(), new BigInteger(req.getAmount())));
         } catch (Exception e) {
             log.error("Donate Error", e);
-            return ResponseEntity.internalServerError().body(BlockchainTxResponse.fail(e.getMessage()));
+            return ResponseEntity.internalServerError().body(DonateTxResponse.fail(e.getMessage()));
         }
     }
 
-    @Operation(summary = "결제액 승인", description = "내부 원장 방식으로 상점에서 식사 후 결제 금액을 승인합니다.")
+    @Operation(summary = "토큰 결제 (spendAtStore)", description = "수혜자가 상점에서 토큰 결제")
     @PostMapping("/spend")
-    public ResponseEntity<BlockchainTxResponse> authorizeSpend(@RequestBody SpendRequest req) {
+    public ResponseEntity<SpendTxResponse> authorizeSpend(@RequestBody SpendRequest req) {
         try {
-            BlockchainManagerService.TxResult result = blockchainService.authorizeSpend(req.getPrivateKey(), req.getStoreAddress(), req.getRegionId(), new BigInteger(req.getAmount()));
-            return ResponseEntity.ok(BlockchainTxResponse.success(result.txHash, result.id));
+            return ResponseEntity.ok(blockchainService.authorizeSpend(req.getBeneficiary(), req.getRegionId(), req.getStore(), new BigInteger(req.getAmount())));
         } catch (Exception e) {
             log.error("Spend Error", e);
-            return ResponseEntity.internalServerError().body(BlockchainTxResponse.fail(e.getMessage()));
+            return ResponseEntity.internalServerError().body(SpendTxResponse.fail(null, e.getMessage()));
         }
     }
 
-    @Operation(summary = "상점 오프체인 정산 처리", description = "오프체인 정산 완료 후 상점에 누적된 토큰을 소각합니다. (플랫폼 전용)")
+    @Operation(summary = "토큰 현금화 소각 처리 (paySettlement)", description = "승인된 정산 요청을 소각 처리")
     @PostMapping("/settlement")
-    public ResponseEntity<BlockchainTxResponse> paySettlement(@RequestBody SettlementRequest req) {
+    public ResponseEntity<SettlementTxResponse> paySettlement(@RequestBody SettlementRequest req) {
         try {
-            String txHash = blockchainService.paySettlement(req.getSettlementId());
-            return ResponseEntity.ok(BlockchainTxResponse.success(txHash));
+            return ResponseEntity.ok(blockchainService.paySettlement(Long.parseLong(req.getSettlementId())));
         } catch (Exception e) {
             log.error("Settlement Error", e);
-            return ResponseEntity.internalServerError().body(BlockchainTxResponse.fail(e.getMessage()));
+            return ResponseEntity.internalServerError().build();
         }
     }
 
-    @Operation(summary = "사용자 토큰 잔액 조회", description = "특정 사용자의 ERC20 형태 기반 DonationToken 잔액을 조회합니다.")
+    @Operation(summary = "기부자 토큰 보유량 조회 (balanceOf)", description = "기부자의 ERC-20 토큰 잔액 조회")
     @GetMapping("/balance/{address}")
-    public ResponseEntity<?> getBalance(
-            @Parameter(description = "조회할 사용자의 지갑 주소", example = "0xYourWalletAddress") 
+    public ResponseEntity<BalanceResponse> getBalance(
+            @Parameter(description = "조회할 기부자 지갑 주소", example = "0xDonorWallet")
             @PathVariable String address) {
         try {
             BigInteger balance = blockchainService.getDonorBalance(address);
-            return ResponseEntity.ok(new BalanceResponse(address, balance.toString()));
+            return ResponseEntity.ok(new BalanceResponse(balance.longValue()));
         } catch (Exception e) {
             log.error("Balance Error", e);
-            return ResponseEntity.internalServerError().body(BlockchainTxResponse.fail(e.getMessage()));
+            return ResponseEntity.internalServerError().build();
         }
     }
 
-    @Operation(summary = "상점 현재 정산 가능 대금 조회", description = "특정 상점이 보유한(정산 대기중인) 증빙 수량 잔액을 조회합니다.")
-    @GetMapping("/store/{address}/accrued")
-    public ResponseEntity<?> getStoreAccrued(
-            @Parameter(description = "조회할 상점의 지갑 주소", example = "0xStoreWallet") 
+    @Operation(summary = "상점 토큰 보유량 조회 (merchantAccrued)", description = "상점에 쌓인 토큰 금액 조회")
+    @GetMapping("/merchant/{address}/accrued")
+    public ResponseEntity<StoreAccruedResponse> getStoreAccrued(
+            @Parameter(description = "조회할 상점(merchant) 지갑 주소", example = "0xMerchantWallet")
             @PathVariable String address) {
         try {
             BigInteger balance = blockchainService.getStoreAccrued(address);
-            return ResponseEntity.ok(new StoreAccruedResponse(address, balance.toString()));
+            return ResponseEntity.ok(new StoreAccruedResponse(balance.longValue()));
         } catch (Exception e) {
             log.error("Store Accrued Error", e);
-            return ResponseEntity.internalServerError().body(BlockchainTxResponse.fail(e.getMessage()));
+            return ResponseEntity.internalServerError().build();
         }
     }
 
@@ -139,105 +134,95 @@ public class BlockchainController {
         }
     }
 
-    @Operation(summary = "지역 기부 취소", description = "대기(PENDING) 상태인 지역 기부를 취소하고 토큰을 환불합니다.")
+    @Operation(summary = "지역 기부 취소 (cancelRegionDonation)", description = "PENDING 상태 기부를 취소하고 토큰 환불")
     @PostMapping("/donate/region/cancel")
-    public ResponseEntity<BlockchainTxResponse> cancelRegionDonation(@RequestBody CancelRegionDonationRequest req) {
+    public ResponseEntity<CancelDonationResponse> cancelRegionDonation(@RequestBody CancelRegionDonationRequest req) {
         try {
-            String txHash = blockchainService.cancelRegionDonation(req.getDonorAddress(), req.getDonationId());
-            return ResponseEntity.ok(BlockchainTxResponse.success(txHash));
+            return ResponseEntity.ok(blockchainService.cancelRegionDonation(req.getDonationId()));
         } catch (Exception e) {
             log.error("Cancel Region Donation Error", e);
-            return ResponseEntity.internalServerError().body(BlockchainTxResponse.fail(e.getMessage()));
+            return ResponseEntity.internalServerError().body(CancelDonationResponse.fail(e.getMessage()));
         }
     }
 
-    @Operation(summary = "지역 기부 확정", description = "기부를 영구적으로 확정하고 지역 잔액에 포함시킵니다.")
+    @Operation(summary = "지역 기금 확정 (confirmRegionDonation)", description = "기부를 확정하고 지역 풀 잔액에 포함")
     @PostMapping("/donate/region/confirm")
-    public ResponseEntity<BlockchainTxResponse> confirmRegionDonation(@RequestBody ConfirmRegionDonationRequest req) {
+    public ResponseEntity<ConfirmDonationResponse> confirmRegionDonation(@RequestBody ConfirmRegionDonationRequest req) {
         try {
-            String txHash = blockchainService.confirmRegionDonation(req.getDonationId());
-            return ResponseEntity.ok(BlockchainTxResponse.success(txHash));
+            return ResponseEntity.ok(blockchainService.confirmRegionDonation(req.getDonationId()));
         } catch (Exception e) {
             log.error("Confirm Region Donation Error", e);
-            return ResponseEntity.internalServerError().body(BlockchainTxResponse.fail(e.getMessage()));
+            return ResponseEntity.internalServerError().build();
         }
     }
 
-    @Operation(summary = "사용(결제) 취소", description = "상점에 결제한 내역을 취소하고 수혜자에게 잔액을 환원합니다.")
+    @Operation(summary = "토큰 결제 취소 (cancelSpend)", description = "완료된 결제를 취소하고 수혜자 잔액 복구")
     @PostMapping("/spend/cancel")
-    public ResponseEntity<BlockchainTxResponse> cancelSpend(@RequestBody CancelSpendRequest req) {
+    public ResponseEntity<CancelSpendResponse> cancelSpend(@RequestBody CancelSpendRequest req) {
         try {
-            String txHash = blockchainService.cancelSpend(req.getCallerAddress(), req.getSpendId());
-            return ResponseEntity.ok(BlockchainTxResponse.success(txHash));
+            return ResponseEntity.ok(blockchainService.cancelSpend(req.getSpendId()));
         } catch (Exception e) {
             log.error("Cancel Spend Error", e);
-            return ResponseEntity.internalServerError().body(BlockchainTxResponse.fail(e.getMessage()));
+            return ResponseEntity.internalServerError().build();
         }
     }
 
-    @Operation(summary = "지역 모금액 분배 (1/N)", description = "목표액이 달성된 경우 수혜자들에게 토큰을 분배합니다.")
+    @Operation(summary = "운영사 1/N 분배 (processRegion)", description = "지역 풀 기부금을 수혜자들에게 균등 분배")
     @PostMapping("/region/process")
-    public ResponseEntity<BlockchainTxResponse> processRegion(@RequestBody ProcessRegionRequest req) {
+    public ResponseEntity<ProcessRegionResponse> processRegion(@RequestBody ProcessRegionRequest req) {
         try {
-            String txHash = blockchainService.processRegion(req.getRegionId(), req.getBeneficiaries(), new BigInteger(req.getExpiresAt()));
-            return ResponseEntity.ok(BlockchainTxResponse.success(txHash));
+            return ResponseEntity.ok(blockchainService.processRegion(req.getRegionId(), req.getBeneficiaries(), new BigInteger(req.getExpiresAt())));
         } catch (Exception e) {
             log.error("Process Region Error", e);
-            return ResponseEntity.internalServerError().body(BlockchainTxResponse.fail(e.getMessage()));
+            return ResponseEntity.internalServerError().build();
         }
     }
 
-    @Operation(summary = "상점 정산 요청 등록", description = "상점이 플랫폼으로 누적 정산금액 지급을 요청합니다.")
+    @Operation(summary = "월말 스토어 환급 요청 (requestSettlement)", description = "상점이 누적 토큰 정산을 요청")
     @PostMapping("/settlement/request")
-    public ResponseEntity<BlockchainTxResponse> requestSettlement(@RequestBody RequestSettlementRequest req) {
+    public ResponseEntity<RequestSettlementResponse> requestSettlement(@RequestBody RequestSettlementRequest req) {
         try {
-            BlockchainManagerService.TxResult result = blockchainService.requestSettlement(req.getStoreAddress(), new BigInteger(req.getAmount()));
-            return ResponseEntity.ok(BlockchainTxResponse.success(result.txHash, result.id));
+            return ResponseEntity.ok(blockchainService.requestSettlement(req.getMerchant(), new BigInteger(req.getAmount())));
         } catch (Exception e) {
             log.error("Request Settlement Error", e);
-            return ResponseEntity.internalServerError().body(BlockchainTxResponse.fail(e.getMessage()));
+            return ResponseEntity.internalServerError().build();
         }
     }
 
-    @Operation(summary = "상점 정산 승인", description = "플랫폼이 상점의 정산 요청을 확인 후 승인 상태로 변경합니다.")
+    @Operation(summary = "운영사 환급 승인 (approveSettlement)", description = "상점 정산 요청을 승인 처리")
     @PostMapping("/settlement/approve")
-    public ResponseEntity<BlockchainTxResponse> approveSettlement(@RequestBody ApproveSettlementRequest req) {
+    public ResponseEntity<SettlementTxResponse> approveSettlement(@RequestBody ApproveSettlementRequest req) {
         try {
-            String txHash = blockchainService.approveSettlement(req.getSettlementId());
-            return ResponseEntity.ok(BlockchainTxResponse.success(txHash));
+            return ResponseEntity.ok(blockchainService.approveSettlement(req.getSettlementId()));
         } catch (Exception e) {
             log.error("Approve Settlement Error", e);
-            return ResponseEntity.internalServerError().body(BlockchainTxResponse.fail(e.getMessage()));
+            return ResponseEntity.internalServerError().build();
         }
     }
 
-    // ==========================================
-    // 새로 추가된 기능들 (Read)
-    // ==========================================
-
-    @Operation(summary = "수혜자 토큰 할당량(사용 가능액) 조회", description = "특정 수혜자가 특정 지역 풀에서 사용할 수 있는 잔액을 조회합니다.")
+    @Operation(summary = "수혜자 토큰 보유량 조회 (allocations)", description = "수혜자의 지역별 배분 현황 조회")
     @GetMapping("/allocations/{regionId}/{beneficiaryAddress}")
-    public ResponseEntity<AllocationResponse> getAllocationAvailable(
+    public ResponseEntity<AllocationResponse> getAllocation(
             @PathVariable long regionId,
             @PathVariable String beneficiaryAddress) {
         try {
-            BigInteger amount = blockchainService.getAllocationAvailable(regionId, beneficiaryAddress);
-            return ResponseEntity.ok(new AllocationResponse(beneficiaryAddress, regionId, amount.toString()));
+            AllocationResponse response = blockchainService.getAllocation(regionId, beneficiaryAddress);
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
             log.error("Get Allocation Error", e);
             return ResponseEntity.internalServerError().build();
         }
     }
 
-    @Operation(summary = "지역 모금액 현황 조회", description = "특정 지역 풀에 현재까지 모인 총 잔액(현재 + 이월)을 조회합니다.")
+    @Operation(summary = "모금 집계 (regionPools)", description = "특정 지역 풀 상태 전체 조회")
     @GetMapping("/regionPools/{regionId}")
-    public ResponseEntity<RegionPoolResponse> getRegionPoolBalance(
+    public ResponseEntity<RegionPoolResponse> getRegionPool(
             @PathVariable long regionId) {
         try {
-            BigInteger amount = blockchainService.getRegionPoolBalance(regionId);
-            return ResponseEntity.ok(new RegionPoolResponse(regionId, amount.toString()));
+            RegionPoolResponse response = blockchainService.getRegionPool(regionId);
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
-            log.error("Get Region Pool Balance Error", e);
+            log.error("Get Region Pool Error", e);
             return ResponseEntity.internalServerError().build();
         }
     }
