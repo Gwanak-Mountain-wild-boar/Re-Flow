@@ -133,19 +133,25 @@ docker-compose logs -f
 ```
 
 ### 2) 블록체인 로컬 네트워크 및 배포 (`/blockchain`)
+
+블록체인 노드는 **Docker로 자동 관리**됩니다. `docker-compose up -d` 실행 시 `hardhat_node` 컨테이너가 시작되면서:
+1. Hardhat 로컬 노드 구동 (포트 8545)
+2. `DonationToken`, `DonationPlatform` 스마트 컨트랙트 자동 배포
+
+별도로 터미널을 열어 직접 실행할 필요가 없습니다.
+
 ```bash
-cd blockchain
-# 의존성 설치 (초기 1회)
-npm install --no-audit
+# 배포 로그 확인 (컨트랙트 주소 포함)
+docker logs hardhat_node
 
-# 1번 터미널: 로컬 블록체인 네트워크 구동 (포트 8545 유지)
-npx hardhat node
-
-# 2번 터미널: 스마트 컨트랙트 배포 (hardhat 로컬 네트워크를 띄운 상태에서 새로운 터미널을 열고 실행)
-cd blockchain
-npx hardhat run scripts/deploy.js --network localhost
+# 컨트랙트 변경 후 이미지 재빌드 및 재배포 시
+docker-compose stop hardhat && docker-compose build hardhat && docker-compose up -d hardhat
 ```
-*Tip: 이제 스크립트 실행 시 출력된 배포 주소(Contract Address)가 Frontend의 `.env` 파일 `VITE_CONTRACT_ADDRESS` 에 자동으로 덮어쓰기 됩니다! 복사/붙여넣기 할 필요 없습니다.*
+
+> **토큰 단위**: 결제 금액 1,000원 = 1.000 DNT (decimals=3 적용)  
+> 예) 500원 → 0.500 DNT, 2,500원 → 2.500 DNT
+
+> **주의**: 컨테이너 재시작 시 체인 상태가 초기화되며 컨트랙트 주소는 항상 동일하게 결정론적으로 재배포됩니다.
 
 ### 3) Backend 실행 (`/backend`)
 ```bash
@@ -191,8 +197,7 @@ npm run dev
 
 ## 요약 프로세스
 
-1. `docker-compose up -d`
-2. `npx hardhat node`
-3. `./gradlew bootRun` (Backend)
-4. `uvicorn app.main:app --reload` (FDS)
-5. `npm run dev` (Frontend)
+1. `docker-compose up -d` → DB, Redis, **Hardhat 노드 + 컨트랙트 자동 배포** 포함
+2. `./gradlew bootRun` (Backend)
+3. `uvicorn app.main:app --reload` (FDS)
+4. `npm run dev` (Frontend)

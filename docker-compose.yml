@@ -55,7 +55,16 @@ services:
     ports:
       - "8545:8545"
     restart: always
+    volumes:
+      - .:/project   # deploy.js가 /project/backend/.env 등에 직접 쓸 수 있도록 마운트
+    networks:
+      - s14p21a103_network
 
 volumes:
   postgres_data:
   redis_data:
+
+networks:
+  s14p21a103_network:
+    external: true
+    name: s14p21a103_network
