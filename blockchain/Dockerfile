@@ -9,7 +9,7 @@ RUN npm install
 
 COPY . .
 
-RUN chmod +x start.sh
+RUN sed -i 's/\r//' start.sh && chmod +x start.sh
 
 # Hardhat 로컬 노드용 포트
 EXPOSE 8545
