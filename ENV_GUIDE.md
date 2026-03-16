@@ -123,6 +123,16 @@ SECRET_KEY=fastapi_secret_key
 
 새 터미널을 여러 개 열어 각 프로젝트별로 아래 명령어들을 실행하세요.
 
+### 0) Docker 네트워크 생성 (최초 1회)
+
+모든 컨테이너가 공유하는 외부 네트워크를 먼저 생성해야 합니다.
+
+```bash
+docker network create s14p21a103_network
+```
+
+> 이미 존재할 경우 `Error response ... already exists` 메시지가 나오므로 무시해도 됩니다.
+
 ### 1) 인프라 실행 (루트 폴더)
 ```bash
 # PostgreSQL, Redis 컨테이너 백그라운드 실행
@@ -197,7 +207,8 @@ npm run dev
 
 ## 요약 프로세스
 
-1. `docker-compose up -d` → DB, Redis, **Hardhat 노드 + 컨트랙트 자동 배포** 포함
-2. `./gradlew bootRun` (Backend)
-3. `uvicorn app.main:app --reload` (FDS)
-4. `npm run dev` (Frontend)
+1. `docker network create s14p21a103_network` → Docker 네트워크 생성 **(최초 1회)**
+2. `docker-compose up -d` → DB, Redis, **Hardhat 노드 + 컨트랙트 자동 배포** 포함
+3. `./gradlew bootRun` (Backend)
+4. `uvicorn app.main:app --reload` (FDS)
+5. `npm run dev` (Frontend)
