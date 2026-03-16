@@ -60,15 +60,9 @@ pipeline {
                         cat > .env.production << EOF
 # VITE_API_URL=${DOMAIN_NAME}
 EOF
-
-                        echo "📦 [FE] Jenkins 내부에서 npm 설치 및 빌드..."
-                        # 권한 이슈 방지를 위해 npm install 이전에 폴더 소유권 보장
-                        # CI 환경이므로 npm install 사용
-                        npm install --legacy-peer-deps
-                        npm run build
                     '''
                 }
-                echo "✅ [FE] 빌드 완료"
+                echo "✅ [FE] .env.production 생성 완료 (빌드는 Docker 멀티스테이지에서 처리)"
             }
         }
 
@@ -114,6 +108,11 @@ BLOCKCHAIN_RPC_URL=${BLOCKCHAIN_RPC_URL}
 BLOCKCHAIN_ADMIN_PRIVATE_KEY=${BLOCKCHAIN_ADMIN_PRIVATE_KEY}
 EOF
 
+
+                    echo "🐳 Docker Compose 준비..."
+                    # docker-compose가 없거나 실행 권한이 없는 경우를 막기 위해 임시 다운로드 설치
+                    curl -L "https://github.com/docker/compose/releases/download/v2.24.5/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
+                    chmod +x /usr/local/bin/docker-compose
 
                     echo "🐳 Docker Compose 배포..."
 
