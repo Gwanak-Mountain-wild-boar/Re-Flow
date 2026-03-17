@@ -181,6 +181,10 @@ public class BlockchainManagerService {
             this.txHash = txHash;
             this.id = id;
         }
+
+        public String getTxHash(){
+            return this.txHash;
+        }
     }
 
     /**

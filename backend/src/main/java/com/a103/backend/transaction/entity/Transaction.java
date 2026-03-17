@@ -34,7 +34,7 @@ public class Transaction {
     private TransactionType transactionType;
 
     @Column(name = "token_amount", nullable = false)
-    private Long tokenAmount;
+    private Long tokenAmount; // Integer로 수정해야됨
 
     @Column(name = "period", nullable = false, length = 6)
     private String period;
@@ -59,5 +59,28 @@ public class Transaction {
         CARRYOVER, // 이월 (지역->지역)
         EXPIRATION, // 만료 (수혜자->지역)
         SETTLEMENT // 정산 (가게->소각)
+    }
+
+    public static Transaction createPayment(
+            Integer transactionId,
+            Integer senderId,
+            Integer receiverId,
+            Long amount,
+            String period,
+            String txHash,
+            String idempotencyKey,
+            Integer accountId
+    ) {
+        return Transaction.builder()
+                .transactionId(transactionId)
+                .senderId(senderId)
+                .receiverId(receiverId)
+                .transactionType(TransactionType.PAYMENT)
+                .tokenAmount(amount)
+                .period(period)
+                .onChainTxHash(txHash)
+                .idempotencyKey(idempotencyKey)
+                .createdAt(LocalDateTime.now())
+                .build();
     }
 }
