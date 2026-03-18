@@ -40,7 +40,7 @@ public class PaymentService {
     private final AllocationQueryService allocationQueryService;
 
     public PaymentResponse pay(Authentication authentication, PaymentRequest request, String idempotencyKey) throws Exception {
-        Integer beneficiaryId = extractUserId(authentication);
+        Integer beneficiaryId = extractUserId(authentication); // extractUserId auth가 붙으면 다시 개발 필요
 
         validateIdempotency(idempotencyKey);
 
@@ -79,8 +79,7 @@ public class PaymentService {
                 beneficiaryAccount,
                 storeAccount,
                 request.getAmount(),
-                beneficiary.getRegionCode(),
-                request.getPinCode()
+                beneficiary.getRegionCode()
         );
 
         // 8. DB 저장
@@ -109,8 +108,9 @@ public class PaymentService {
     }
 
     private Integer extractUserId(Authentication authentication) {
-        CustomUserPrincipal principal = (CustomUserPrincipal) authentication.getPrincipal();
-        return principal.getUserId();
+//        CustomUserPrincipal principal = (CustomUserPrincipal) authentication.getPrincipal();
+//        return principal.getUserId();
+        return 0;
     }
 
     private void validateIdempotency(String idempotencyKey) {
@@ -136,14 +136,14 @@ public class PaymentService {
         }
     }
 
-    private void validateBalanceP1(Integer beneficiaryId, Integer amount) {
+    private void validateBalanceP1(Integer beneficiaryId, Long amount) {
         Long availableBalance = allocationQueryService.getAvailableBalance(beneficiaryId);
         if (availableBalance < amount) {
             throw new BusinessException("INSUFFICIENT_BALANCE", "잔액이 부족합니다.", HttpStatus.UNPROCESSABLE_ENTITY);
         }
     }
 
-    private void validateSinglePaymentP4(Integer amount) {
+    private void validateSinglePaymentP4(Long amount) {
         if (amount == null || amount <= 0) {
             throw new BusinessException("INVALID_AMOUNT", "결제 금액이 올바르지 않습니다.", HttpStatus.BAD_REQUEST);
         }
@@ -159,7 +159,7 @@ public class PaymentService {
         }
     }
 
-    private void validateStoreMonthlyLimitP2(Integer beneficiaryId, Integer storeUserId, Integer amount) {
+    private void validateStoreMonthlyLimitP2(Integer beneficiaryId, Integer storeUserId, Long amount) {
         String period = YearMonth.now().format(DateTimeFormatter.ofPattern("yyyyMM"));
 
         Long monthlyAllowance = allocationQueryService.getMonthlyAllowance(beneficiaryId, period);
@@ -217,10 +217,9 @@ public class PaymentService {
                     .transactionType(Transaction.TransactionType.PAYMENT)
                     .tokenAmount(amount)
                     .period(period)
-                    .onchainTxHash(txHash)
+                    .onChainTxHash(txHash)
                     .idempotencyKey(idempotencyKey)
                     .createdAt(LocalDateTime.now())
-                    .accountId(accountId)
                     .build();
 
             return transactionRepository.save(transaction);

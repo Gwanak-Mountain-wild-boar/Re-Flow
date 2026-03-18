@@ -11,7 +11,7 @@ import lombok.NoArgsConstructor;
 @Builder
 public class PaymentRequest {
     private Integer storeUserId;
-    private Integer amount;
+    private Long amount;
     private String period;
     private String pinCode;
 }
