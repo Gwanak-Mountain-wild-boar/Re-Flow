@@ -25,6 +25,8 @@ import StoreExchangeHistoryPage from '@/pages/store/exchange-history';
 
 import AdminSettlementsPage from '@/pages/admin/settlements';
 import AdminDistributionPage from '@/pages/admin/distribution';
+import PaySuccessPage from '@/pages/payment/pay-success';
+import PayFailPage from '@/pages/payment/pay-fail';
 
 export default function AppRouter() {
   return (
@@ -36,6 +38,8 @@ export default function AppRouter() {
         <Route path={ROUTES.SIGNUP_DONOR} element={<SignupDonorPage />} />
         <Route path={ROUTES.SIGNUP_BENEFICIARY} element={<SignupBeneficiaryPage />} />
         <Route path={ROUTES.SIGNUP_STORE} element={<SignupStorePage />} />
+        <Route path="/pay/success" element={<PaySuccessPage />} />
+        <Route path="/pay/fail" element={<PayFailPage />} />
 
         <Route element={<PrivateRoutes />}>
           <Route element={<RoleRoutes allowedRoles={['DONOR']} />}>

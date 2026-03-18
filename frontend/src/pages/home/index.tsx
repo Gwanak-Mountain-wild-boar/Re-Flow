@@ -2,7 +2,7 @@ import PageShell from '@/components/page-shell';
 import Header from '@/components/header';
 import Section from '@/components/section';
 import StatCard from '@/components/stat-card';
-import Button from '@/components/button';
+import Button from '@/components/button/button';
 import Card from '@/components/card';
 
 export default function HomePage() {

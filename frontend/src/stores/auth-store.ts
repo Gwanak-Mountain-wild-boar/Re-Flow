@@ -12,7 +12,7 @@ interface AuthState {
 
 export const useAuthStore = create<AuthState>((set) => ({
   accessToken: null,
-  isLogin: false,
+  isLogin: true, // TODO: 로그인 연동 시 false로 되돌릴 것
   role: null,
 
   setAuth: ({ accessToken, role }) =>
