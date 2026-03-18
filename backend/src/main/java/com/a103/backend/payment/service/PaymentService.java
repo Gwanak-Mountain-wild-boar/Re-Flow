@@ -164,7 +164,7 @@ public class PaymentService {
 
         Long monthlyAllowance = allocationQueryService.getMonthlyAllowance(beneficiaryId, period);
         Long spentAtThisStore = transactionRepository.sumPaymentAmountBySenderIdAndReceiverIdAndPeriod(
-                beneficiaryId, storeUserId, period
+                beneficiaryId, storeUserId, period, Transaction.TransactionType.PAYMENT
         );
 
         long currentSpent = spentAtThisStore == null ? 0L : spentAtThisStore;
