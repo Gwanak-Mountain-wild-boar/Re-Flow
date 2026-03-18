@@ -89,8 +89,7 @@ public class PaymentService {
                 request.getAmount(),
                 request.getPeriod(),
                 txResult.getTxHash(),
-                idempotencyKey,
-                beneficiaryId
+                idempotencyKey
         );
         // 9. P3 성공 카운트 증가
         redisPaymentPolicyService.increaseDailyPaymentCount(beneficiaryId);
