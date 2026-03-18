@@ -69,7 +69,7 @@ public class PaymentService {
         validateSinglePaymentP4(request.getAmount());
 
         // 5. P3 일 결제 횟수 제한 (Redis)
-        validateDailyCountP3(beneficiaryId);
+        validateDailyCountP3(beneficiaryId, storeUser.getUserId());
 
         // 6. P2 단일 가맹점 월 소비 한도 (A안: transactions SUM)
         validateStoreMonthlyLimitP2(beneficiaryId, storeUser.getUserId(), request.getAmount());
@@ -91,8 +91,12 @@ public class PaymentService {
                 txResult.getTxHash(),
                 idempotencyKey
         );
-        // 9. P3 성공 카운트 증가
-        redisPaymentPolicyService.increaseDailyPaymentCount(beneficiaryId);
+        // 9. P3 성공 기록 redis 저장
+        redisPaymentPolicyService.recordPayment(
+                beneficiaryId,
+                storeUser.getUserId(),
+                idempotencyKey
+        );
 
 
         return PaymentResponse.builder()
@@ -151,10 +155,15 @@ public class PaymentService {
         }
     }
 
-    private void validateDailyCountP3(Integer beneficiaryId) {
-        int todayCount = redisPaymentPolicyService.getTodayPaymentCount(beneficiaryId);
-        if (todayCount >= DAILY_PAYMENT_LIMIT) {
-            throw new BusinessException("DAILY_PAYMENT_LIMIT_EXCEEDED", "일 결제 가능 횟수를 초과했습니다.", HttpStatus.UNPROCESSABLE_ENTITY);
+    private void validateDailyCountP3(Integer beneficiaryId, Integer storeUserId) {
+        long recentCount = redisPaymentPolicyService.getRecent24HourPaymentCount(beneficiaryId, storeUserId);
+
+        if (recentCount >= 8) {
+            throw new BusinessException(
+                    "DAILY_PAYMENT_LIMIT_EXCEEDED",
+                    "최근 24시간 동안 해당 가맹점에서 결제 가능 횟수를 초과했습니다.",
+                    HttpStatus.UNPROCESSABLE_ENTITY
+            );
         }
     }
 
