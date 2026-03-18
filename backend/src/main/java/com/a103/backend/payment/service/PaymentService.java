@@ -207,8 +207,7 @@ public class PaymentService {
             Long amount,
             String period,
             String txHash,
-            String idempotencyKey,
-            Integer accountId
+            String idempotencyKey
     ) {
         try {
             Transaction transaction = Transaction.builder()
