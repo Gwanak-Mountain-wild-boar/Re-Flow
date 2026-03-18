@@ -68,19 +68,29 @@ public class PaymentService {
         // 4. P4 단건 결제 상한
         validateSinglePaymentP4(request.getAmount());
 
-        // 5. P3 일 결제 횟수 제한 (Redis)
-        validateDailyCountP3(beneficiaryId, storeUser.getUserId());
-
-        // 6. P2 단일 가맹점 월 소비 한도 (A안: transactions SUM)
+        // 5. P2 단일 가맹점 월 소비 한도 (A안: transactions SUM)
         validateStoreMonthlyLimitP2(beneficiaryId, storeUser.getUserId(), request.getAmount());
 
+        // 6. P3 일 결제 횟수 제한 -> 성공시 기록 redis 저장
+        reservePaymentP3(beneficiaryId, storeUser.getUserId(), idempotencyKey);
+
         // 7. 온체인 결제
-        BlockchainManagerService.TxResult txResult = executeOnChainPayment(
-                beneficiaryAccount,
-                storeAccount,
-                request.getAmount(),
-                beneficiary.getRegionCode()
-        );
+        BlockchainManagerService.TxResult txResult;
+        try {
+            txResult = executeOnChainPayment(
+                    beneficiaryAccount,
+                    storeAccount,
+                    request.getAmount(),
+                    beneficiary.getRegionCode()
+            );
+        } catch (Exception e) {
+            redisPaymentPolicyService.rollbackReservedPayment(
+                    beneficiaryId,
+                    storeUser.getUserId(),
+                    idempotencyKey
+            );
+            throw e;
+        }
 
         // 8. DB 저장
         Transaction transaction = savePaymentTransaction(
@@ -91,13 +101,6 @@ public class PaymentService {
                 txResult.getTxHash(),
                 idempotencyKey
         );
-        // 9. P3 성공 기록 redis 저장
-        redisPaymentPolicyService.recordPayment(
-                beneficiaryId,
-                storeUser.getUserId(),
-                idempotencyKey
-        );
-
 
         return PaymentResponse.builder()
                 .transactionId(transaction.getTransactionId())
@@ -155,14 +158,23 @@ public class PaymentService {
         }
     }
 
-    private void validateDailyCountP3(Integer beneficiaryId, Integer storeUserId) {
-        long recentCount = redisPaymentPolicyService.getRecent24HourPaymentCount(beneficiaryId, storeUserId);
+    private void reservePaymentP3(Integer beneficiaryId, Integer storeUserId, String idempotencyKey) {
+        RedisPaymentPolicyService.ReserveResult result =
+                redisPaymentPolicyService.reservePaymentSlot(beneficiaryId, storeUserId, idempotencyKey);
 
-        if (recentCount >= 8) {
-            throw new BusinessException(
+        switch (result) {
+            case RESERVED -> {
+                // 정상 진행
+            }
+            case LIMIT_EXCEEDED -> throw new BusinessException(
                     "DAILY_PAYMENT_LIMIT_EXCEEDED",
                     "최근 24시간 동안 해당 가맹점에서 결제 가능 횟수를 초과했습니다.",
                     HttpStatus.UNPROCESSABLE_ENTITY
+            );
+            case DUPLICATE -> throw new BusinessException(
+                    "IDEMPOTENCY_CONFLICT",
+                    "이미 처리 중이거나 처리된 요청입니다.",
+                    HttpStatus.CONFLICT
             );
         }
     }
