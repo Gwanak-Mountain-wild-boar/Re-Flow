@@ -16,7 +16,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
-import org.web3j.abi.datatypes.Int;
 
 import java.math.BigInteger;
 import java.time.LocalDateTime;
@@ -38,6 +37,7 @@ public class PaymentService {
     private final RedisPaymentPolicyService redisPaymentPolicyService;
     private final BlockchainManagerService blockchainManagerService;
     private final AllocationQueryService allocationQueryService;
+    private final PaymentLockService paymentLockService;
 
     public PaymentResponse pay(Authentication authentication, PaymentRequest request, String idempotencyKey) throws Exception {
         Integer beneficiaryId = extractUserId(authentication); // extractUserId auth가 붙으면 다시 개발 필요
@@ -56,61 +56,70 @@ public class PaymentService {
         Account storeAccount = accountRepository.findById(storeUser.getUserId())
                 .orElseThrow(() -> new BusinessException("STORE_ACCOUNT_NOT_FOUND", "가맹점 계정을 찾을 수 없습니다.", HttpStatus.NOT_FOUND));
 
-        // 1. PIN 검증
-        validatePin(beneficiary, request.getPinCode());
-
-        // 2. BLACKLISTED 검증
-        validateAccountStatus(beneficiaryAccount, storeAccount);
-
-        // 3. P1 잔액 검증
-        validateBalanceP1(beneficiaryId, request.getAmount());
-
-        // 4. P4 단건 결제 상한
-        validateSinglePaymentP4(request.getAmount());
-
-        // 5. P2 단일 가맹점 월 소비 한도 (A안: transactions SUM)
-        validateStoreMonthlyLimitP2(beneficiaryId, storeUser.getUserId(), request.getAmount());
-
-        // 6. P3 일 결제 횟수 제한 -> 성공시 기록 redis 저장
-        reservePaymentP3(beneficiaryId, storeUser.getUserId(), idempotencyKey);
-
-        // 7. 온체인 결제
-        BlockchainManagerService.TxResult txResult;
-        try {
-            txResult = executeOnChainPayment(
-                    beneficiaryAccount,
-                    storeAccount,
-                    request.getAmount(),
-                    beneficiary.getRegionCode()
+        String p1LockToken = paymentLockService.acquireP1Lock(beneficiaryId);
+        if (p1LockToken == null) {
+            throw new BusinessException(
+                    "PAYMENT_IN_PROGRESS",
+                    "현재 해당 사용자의 결제가 처리 중입니다. 잠시 후 다시 시도해주세요.",
+                    HttpStatus.CONFLICT
             );
-        } catch (Exception e) {
-            redisPaymentPolicyService.rollbackReservedPayment(
-                    beneficiaryId,
-                    storeUser.getUserId(),
-                    idempotencyKey
-            );
-            throw e;
         }
 
-        // 8. DB 저장
-        Transaction transaction = savePaymentTransaction(
-                beneficiaryId,
-                storeUser.getUserId(),
-                request.getAmount(),
-                request.getPeriod(),
-                txResult.getTxHash(),
-                idempotencyKey
-        );
+        try {
+            validatePin(beneficiary, request.getPinCode());
+            validateAccountStatus(beneficiaryAccount, storeAccount);
 
-        return PaymentResponse.builder()
-                .transactionId(transaction.getTransactionId())
-                .onchainTxHash(txResult.getTxHash())
-                .amount(transaction.getTokenAmount())
-                .period(transaction.getPeriod())
-                .senderId(transaction.getSenderId())
-                .receiverId(transaction.getReceiverId())
-                .transactionType(transaction.getTransactionType().name())
-                .build();
+            validateBalanceP1(beneficiaryId, request.getAmount());
+
+            validateSinglePaymentP4(request.getAmount());
+
+            reservePaymentP3(beneficiaryId, storeUser.getUserId(), idempotencyKey);
+
+            validateStoreMonthlyLimitP2(
+                    beneficiaryId,
+                    storeUser.getUserId(),
+                    request.getAmount()
+            );
+
+            BlockchainManagerService.TxResult txResult;
+            try {
+                txResult = executeOnChainPayment(
+                        beneficiaryAccount,
+                        storeAccount,
+                        request.getAmount(),
+                        beneficiary.getRegionCode()
+                );
+            } catch (Exception e) {
+                redisPaymentPolicyService.rollbackReservedPayment(
+                        beneficiaryId,
+                        storeUser.getUserId(),
+                        idempotencyKey
+                );
+                throw e;
+            }
+
+            Transaction transaction = savePaymentTransaction(
+                    beneficiaryId,
+                    storeUser.getUserId(),
+                    request.getAmount(),
+                    request.getPeriod(),
+                    txResult.getTxHash(),
+                    idempotencyKey
+            );
+
+            return PaymentResponse.builder()
+                    .transactionId(transaction.getTransactionId())
+                    .onchainTxHash(txResult.getTxHash())
+                    .amount(transaction.getTokenAmount())
+                    .period(transaction.getPeriod())
+                    .senderId(transaction.getSenderId())
+                    .receiverId(transaction.getReceiverId())
+                    .transactionType(transaction.getTransactionType().name())
+                    .build();
+
+        } finally {
+            paymentLockService.releaseP1Lock(beneficiaryId, p1LockToken);
+        }
     }
 
     private Integer extractUserId(Authentication authentication) {
