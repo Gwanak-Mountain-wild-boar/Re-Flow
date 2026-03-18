@@ -1,6 +1,7 @@
 export const ROUTES = {
   LANDING: '/',
   LOGIN: '/login',
+  BLOCKCHAIN_VERIFY: '/blockchain/verify',
 
   SIGNUP_ROLE: '/signup',
   SIGNUP_DONOR: '/signup/donor',
