@@ -99,7 +99,7 @@ CREATE TABLE transactions (
     sender_id             INT NULL,
     receiver_id           INT NULL,
     transaction_type      transaction_type NOT NULL,
-    token_amount                BIGINT NOT NULL,
+    token_amount          NUMERIC(8,3) NOT NULL,
     period                CHAR(6) NOT NULL,         -- yyyymm
     onchain_tx_hash       VARCHAR(120) NULL,
     idempotency_key       VARCHAR(64) NULL,
