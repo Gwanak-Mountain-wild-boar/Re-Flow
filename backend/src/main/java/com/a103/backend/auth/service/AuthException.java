@@ -21,4 +21,8 @@ public class AuthException extends RuntimeException {
     public static AuthException invalidPassword() {
         return new AuthException(HttpStatus.UNAUTHORIZED, "비밀번호가 잘못되었습니다.", "INVALID_PASSWORD");
     }
+
+    public static AuthException emailAlreadyExists() {
+        return new AuthException(HttpStatus.BAD_REQUEST, "이미 가입된 이메일입니다.", "EMAIL_ALREADY_EXISTS");
+    }
 }

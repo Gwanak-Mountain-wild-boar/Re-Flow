@@ -6,6 +6,8 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcType;
+import org.hibernate.dialect.PostgreSQLEnumJdbcType;
 
 import java.math.BigDecimal;
 
@@ -29,7 +31,8 @@ public class User {
     private String categoryCode;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "role_type", nullable = false)
+    @JdbcType(PostgreSQLEnumJdbcType.class)
+    @Column(name = "role_type", nullable = false, columnDefinition = "user_role_type")
     private RoleType roleType;
 
     @Column(name = "name", nullable = false, length = 20)
@@ -37,6 +40,9 @@ public class User {
 
     @Column(name = "email", nullable = false, length = 40)
     private String email;
+
+    @Column(name = "bank_account", length = 30)
+    private String bankAccount;
 
     @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
