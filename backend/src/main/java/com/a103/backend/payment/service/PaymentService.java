@@ -39,6 +39,17 @@ public class PaymentService {
     private final AllocationQueryService allocationQueryService;
     private final PaymentLockService paymentLockService;
 
+    /**
+     * 결제.
+     *
+     * 수혜자의 가맹점 결제를 처리하며,
+     * 결제 전 정책 검증(P1~P4), 온체인 결제, 거래 내역 저장까지 담당한다.
+     *
+     * 처리 흐름:
+     * 멱등성 검증 -> 사용자/계정 조회 -> P1 락 획득 -> PIN/계정 상태 검증
+     * -> 잔액 검증(P1) -> 단건 한도 검증(P4) -> 결제 횟수 예약(P3)
+     * -> 월 가맹점 한도 검증(P2) -> 온체인 결제 -> 거래 저장 -> 락 해제
+     */
     public PaymentResponse pay(Authentication authentication, PaymentRequest request, String idempotencyKey) throws Exception {
         Integer beneficiaryId = extractUserId(authentication); // extractUserId auth가 붙으면 다시 개발 필요
 
@@ -69,9 +80,9 @@ public class PaymentService {
             validatePin(beneficiary, request.getPinCode());
             validateAccountStatus(beneficiaryAccount, storeAccount);
 
-            validateBalanceP1(beneficiaryId, request.getAmount());
-
             validateSinglePaymentP4(request.getAmount());
+
+            validateBalanceP1(beneficiaryId, request.getAmount());
 
             reservePaymentP3(beneficiaryId, storeUser.getUserId(), idempotencyKey);
 
@@ -122,18 +133,28 @@ public class PaymentService {
         }
     }
 
+    /**
+     * 인증 정보에서 현재 사용자 ID를 추출
+     * Auth 붙으면 다시 구현 예정
+     */
     private Integer extractUserId(Authentication authentication) {
 //        CustomUserPrincipal principal = (CustomUserPrincipal) authentication.getPrincipal();
 //        return principal.getUserId();
         return 0;
     }
 
+    /**
+     * 멱등 키로 이미 처리된 요청인지 검증
+     */
     private void validateIdempotency(String idempotencyKey) {
         if (transactionRepository.existsByIdempotencyKey(idempotencyKey)) {
             throw new BusinessException("DUPLICATE_REQUEST", "이미 처리된 요청입니다.", HttpStatus.CONFLICT);
         }
     }
 
+    /**
+     * 입력한 PIN 번호가 사용자 PIN과 일치하는지 확인
+     */
     private void validatePin(User beneficiary, String pinCode) {
         // 지금은 해시 비교 안 하고 평문 비교
         if (beneficiary.getPinCodeHash() == null || !beneficiary.getPinCodeHash().equals(pinCode)) {
@@ -141,6 +162,9 @@ public class PaymentService {
         }
     }
 
+    /**
+     * 수혜자 계정, 가맹점 계정 모두 활성 상태인지 확인
+     */
     private void validateAccountStatus(Account beneficiaryAccount, Account storeAccount) {
         if (beneficiaryAccount.getStatus() != Account.AccountStatus.ACTIVATED) {
             throw new BusinessException("BENEFICIARY_ACCOUNT_INACTIVE", "사용자 계정이 비활성 상태입니다.", HttpStatus.FORBIDDEN);
@@ -151,6 +175,9 @@ public class PaymentService {
         }
     }
 
+    /**
+     * P1 정책: 사용 가능한 잔액이 결제 금액 이상인지 검증
+     */
     private void validateBalanceP1(Integer beneficiaryId, Long amount) {
         Long availableBalance = allocationQueryService.getAvailableBalance(beneficiaryId);
         if (availableBalance < amount) {
@@ -158,6 +185,9 @@ public class PaymentService {
         }
     }
 
+    /**
+     * P4 정책: 단건 결제 금액이 유효한지 검증 (단건 결제 50만원(500RFL) 제한)
+     */
     private void validateSinglePaymentP4(Long amount) {
         if (amount == null || amount <= 0) {
             throw new BusinessException("INVALID_AMOUNT", "결제 금액이 올바르지 않습니다.", HttpStatus.BAD_REQUEST);
@@ -167,6 +197,10 @@ public class PaymentService {
         }
     }
 
+    /**
+     * P3 정책: 최근 24시간 동일 가맹점 결제 횟수 제한을 검증하고 결제 슬롯을 선점
+     * 같은 가게 결제 일 8회 제한
+     */
     private void reservePaymentP3(Integer beneficiaryId, Integer storeUserId, String idempotencyKey) {
         RedisPaymentPolicyService.ReserveResult result =
                 redisPaymentPolicyService.reservePaymentSlot(beneficiaryId, storeUserId, idempotencyKey);
@@ -188,6 +222,9 @@ public class PaymentService {
         }
     }
 
+    /**
+     * P2 정책: 특정 가맹점 월 소비 금액이 월 배정액의 50%를 초과하는지 검증
+     */
     private void validateStoreMonthlyLimitP2(Integer beneficiaryId, Integer storeUserId, Long amount) {
         String period = YearMonth.now().format(DateTimeFormatter.ofPattern("yyyyMM"));
 
@@ -204,6 +241,9 @@ public class PaymentService {
         }
     }
 
+    /**
+     * 블록체인에 실제 결제 트랜잭션을 전송
+     */
     private BlockchainManagerService.TxResult executeOnChainPayment(
             Account beneficiaryAccount,
             Account storeAccount,
@@ -230,6 +270,9 @@ public class PaymentService {
         }
     }
 
+    /**
+     * 결제 성공 내역을 DB에 거래 기록으로 저장
+     */
     private Transaction savePaymentTransaction(
             Integer senderId,
             Integer receiverId,
