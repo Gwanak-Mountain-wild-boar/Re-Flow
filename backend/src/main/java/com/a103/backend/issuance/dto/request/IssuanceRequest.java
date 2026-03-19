@@ -18,7 +18,7 @@ public class IssuanceRequest {
 
     @NotNull
     @Positive
-    private BigDecimal amount;
+    private Long amount;
 
     @NotBlank
     @Pattern(regexp = "^\\d{6}$", message = "period must be in yyyymm format")
