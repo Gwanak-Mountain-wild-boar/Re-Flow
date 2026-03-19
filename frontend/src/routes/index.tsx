@@ -6,7 +6,6 @@ import { ROUTES } from '@/constants/routes';
 
 import LandingPage from '@/pages/landing';
 import LoginPage from '@/pages/login';
-import BlockchainVerifyPage from '@/pages/blockchain/verify';
 import SignupRolePage from '@/pages/signup/role-select';
 import SignupDonorPage from '@/pages/signup/donor';
 import SignupBeneficiaryPage from '@/pages/signup/beneficiary';
@@ -26,6 +25,8 @@ import StoreExchangeHistoryPage from '@/pages/store/exchange-history';
 
 import AdminSettlementsPage from '@/pages/admin/settlements';
 import AdminDistributionPage from '@/pages/admin/distribution';
+import PaySuccessPage from '@/pages/payment/pay-success';
+import PayFailPage from '@/pages/payment/pay-fail';
 
 export default function AppRouter() {
   return (
@@ -33,11 +34,12 @@ export default function AppRouter() {
       <Routes>
         <Route path={ROUTES.LANDING} element={<LandingPage />} />
         <Route path={ROUTES.LOGIN} element={<LoginPage />} />
-        <Route path={ROUTES.BLOCKCHAIN_VERIFY} element={<BlockchainVerifyPage />} />
         <Route path={ROUTES.SIGNUP_ROLE} element={<SignupRolePage />} />
         <Route path={ROUTES.SIGNUP_DONOR} element={<SignupDonorPage />} />
         <Route path={ROUTES.SIGNUP_BENEFICIARY} element={<SignupBeneficiaryPage />} />
         <Route path={ROUTES.SIGNUP_STORE} element={<SignupStorePage />} />
+        <Route path="/pay/success" element={<PaySuccessPage />} />
+        <Route path="/pay/fail" element={<PayFailPage />} />
 
         <Route element={<PrivateRoutes />}>
           <Route element={<RoleRoutes allowedRoles={['DONOR']} />}>
