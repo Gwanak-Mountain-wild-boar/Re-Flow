@@ -18,6 +18,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.LocalDateTime;
 
@@ -114,7 +115,7 @@ public class IssuanceService {
                     .toOwnerId(savedTransaction.getReceiverId())
                     .walletAddress(donorAccount.getWalletAddress())
                     .tokenAmount(savedTransaction.getTokenAmount())
-                    .periodYyyymm(savedTransaction.getPeriod())
+                    .period(savedTransaction.getPeriod())
                     .txHash(savedTransaction.getOnchainTxHash())
                     .message("Donation token purchase completed successfully")
                     .build();
@@ -143,7 +144,7 @@ public class IssuanceService {
             );
         }
 
-        if (request.getAmount() == null || request.getAmount() <= 0) {
+        if (request.getAmount() == null || request.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new BusinessException(
                     "INVALID_REQUEST",
                     "amount must be greater than 0",
@@ -188,11 +189,11 @@ public class IssuanceService {
         }
     }
 
-    private MintTokenResponse executeIssuanceOnChain(String donorWalletAddress, Long amount) {
+    private MintTokenResponse executeIssuanceOnChain(String donorWalletAddress, BigDecimal amount) {
         try {
             return blockchainManagerService.buyDonationToken(
                     donorWalletAddress,
-                    BigInteger.valueOf(amount)
+                    BigInteger.valueOf(amount.longValue())
             );
         } catch (Exception e) {
             log.error("블록체인 토큰 발급 실패 - walletAddress={}, amount={}", donorWalletAddress, amount, e);
@@ -206,7 +207,7 @@ public class IssuanceService {
 
     private Transaction saveIssuanceTransaction(
             Integer receiverUserId,
-            Long amount,
+            BigDecimal amount,
             String period,
             String txHash,
             String idempotencyKey

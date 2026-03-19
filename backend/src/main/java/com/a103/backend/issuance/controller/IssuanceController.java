@@ -23,6 +23,6 @@ public class IssuanceController {
             @Valid @RequestBody IssuanceRequest request
     ) throws Exception {
         IssuanceResponse response = issuanceService.issueDonationToken(authentication, request, idempotencyKey);
-        return ApiResponse.created(response);
+        return ApiResponse.ok("success", response);
     }
 }

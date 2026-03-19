@@ -7,6 +7,8 @@ import jakarta.validation.constraints.Positive;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
+
 @Getter
 @NoArgsConstructor
 public class IssuanceRequest {
@@ -16,7 +18,7 @@ public class IssuanceRequest {
 
     @NotNull
     @Positive
-    private Long amount;
+    private BigDecimal amount;
 
     @NotBlank
     @Pattern(regexp = "^\\d{6}$", message = "period must be in yyyymm format")
