@@ -1,9 +1,11 @@
 package com.a103.backend.common.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import lombok.Getter;
 
 @Getter
+@JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonPropertyOrder({"isSuccess", "message", "result"})
 public class ApiResponse<T> {
     private final boolean isSuccess;
