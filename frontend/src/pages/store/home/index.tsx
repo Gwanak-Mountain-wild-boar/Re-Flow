@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { LogOut, ChevronRight, Receipt } from 'lucide-react';
 import OnboardingContent from '@/components/onboarding-content';
 import PageShell from '@/components/page-shell';
@@ -9,25 +9,15 @@ import StatCard from '@/components/stat-card';
 import Section from '@/components/section';
 import Button from '@/components/button/button';
 import { MOCK_MERCHANT_STATS, MOCK_RECENT_PAYMENTS } from '@/constants/mockData';
-import { ExchangeHistoryPage } from '@/pages/store/exchange-history';
-import { PaymentHistoryPage } from '@/pages/store/payment-history';
-
 // ---------------------------------------------------------------------------
 // MerchantHomePage
 // ---------------------------------------------------------------------------
 export default function MerchantHomePage() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
 
   // 추후 API 연동 시 isLoading / isError 상태를 서버 상태로 교체한다
   const [isLoading] = useState(false);
   const [isError] = useState(false);
-
-  const view = searchParams.get('view');
-
-  // view 분기 — 훅 호출 이후에 조건부 렌더링
-  if (view === 'settlement') return <ExchangeHistoryPage />;
-  if (view === 'payments') return <PaymentHistoryPage />;
 
   const stats = MOCK_MERCHANT_STATS;
   const payments = MOCK_RECENT_PAYMENTS;
@@ -75,15 +65,15 @@ export default function MerchantHomePage() {
           }
         />
         <div className="page-content flex flex-col gap-4">
-          <div className="h-28 animate-pulse rounded-2xl bg-[#1d2335]" />
+          <div className="h-28 animate-pulse rounded-2xl bg-[var(--card)]" />
           <div className="grid grid-cols-2 gap-3">
             {Array.from({ length: 2 }).map((_, i) => (
-              <div key={i} className="h-20 animate-pulse rounded-2xl bg-[#1d2335]" />
+              <div key={i} className="h-20 animate-pulse rounded-2xl bg-[var(--card)]" />
             ))}
           </div>
           <div className="mt-2 flex flex-col gap-3">
             {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-20 animate-pulse rounded-2xl bg-[#1d2335]" />
+              <div key={i} className="h-20 animate-pulse rounded-2xl bg-[var(--card)]" />
             ))}
           </div>
         </div>
@@ -153,8 +143,8 @@ export default function MerchantHomePage() {
               <button
                 type="button"
                 className="flex items-center gap-0.5"
-                style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}
-                onClick={() => navigate('/app?role=merchant&view=payments')}
+                style={{ fontSize: 'var(--font-caption)', color: 'var(--primary-strong)' }}
+                onClick={() => navigate('/store/payment-history')}
               >
                 전체보기
                 <ChevronRight size={14} />
@@ -242,7 +232,7 @@ export default function MerchantHomePage() {
             size="md"
             fullWidth
             className="mt-3"
-            onClick={() => navigate('/app?role=merchant&view=settlement')}
+            onClick={() => navigate('/store/exchange-history')}
           >
             <Receipt size={16} className="mr-2 shrink-0" />
             정산 내역 보기

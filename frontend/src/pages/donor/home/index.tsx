@@ -101,17 +101,17 @@ export default function DonorHomePage() {
         />
         <div className="page-content flex flex-col gap-4">
           {/* 메인 카드 스켈레톤 */}
-          <div className="h-28 animate-pulse rounded-2xl bg-[#1d2335]" />
+          <div className="h-28 animate-pulse rounded-2xl bg-[var(--card)]" />
           {/* 보조 수치 카드 스켈레톤 */}
           <div className="grid grid-cols-3 gap-2">
             {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-20 animate-pulse rounded-2xl bg-[#1d2335]" />
+              <div key={i} className="h-20 animate-pulse rounded-2xl bg-[var(--card)]" />
             ))}
           </div>
           {/* 기부 내역 스켈레톤 */}
           <div className="mt-4 flex flex-col gap-3">
             {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-20 animate-pulse rounded-2xl bg-[#1d2335]" />
+              <div key={i} className="h-20 animate-pulse rounded-2xl bg-[var(--card)]" />
             ))}
           </div>
         </div>
@@ -215,7 +215,7 @@ export default function DonorHomePage() {
               <button
                 type="button"
                 className="flex items-center gap-0.5 mt-1"
-                style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}
+                style={{ fontSize: 'var(--font-caption)', color: 'var(--primary-strong)' }}
                 onClick={() => navigate('/donor?view=stats')}
               >
                 전체보기

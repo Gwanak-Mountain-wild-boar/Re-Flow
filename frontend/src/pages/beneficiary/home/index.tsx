@@ -72,10 +72,10 @@ export default function BeneficiaryHomePage() {
           }
         />
         <div className="page-content flex flex-col gap-4">
-          <div className="h-36 animate-pulse rounded-2xl bg-[#1d2335]" />
+          <div className="h-36 animate-pulse rounded-2xl bg-[var(--card)]" />
           <div className="mt-2 flex flex-col gap-3">
             {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-20 animate-pulse rounded-2xl bg-[#1d2335]" />
+              <div key={i} className="h-20 animate-pulse rounded-2xl bg-[var(--card)]" />
             ))}
           </div>
         </div>
@@ -101,10 +101,10 @@ export default function BeneficiaryHomePage() {
         {/* ---------------------------------------------------------------- */}
         {/* 잔액 카드 영역                                                    */}
         {/* ---------------------------------------------------------------- */}
-        <Card>
+        <Card className="bg-primary-gradient shadow-primary">
           {/* 잔액 표시 */}
           <p
-            style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)', marginBottom: 4 }}
+            style={{ fontSize: 'var(--font-caption)', color: 'rgba(255, 255, 255, 0.7)', marginBottom: 6 }}
           >
             현재 잔액
           </p>
@@ -112,7 +112,7 @@ export default function BeneficiaryHomePage() {
             style={{
               fontSize: 'var(--font-amount-large)',
               fontWeight: 'var(--weight-bold)',
-              color: 'var(--foreground)',
+              color: '#ffffff',
               letterSpacing: '-0.02em',
             }}
           >
@@ -121,17 +121,17 @@ export default function BeneficiaryHomePage() {
               RFL
             </span>
           </p>
-          <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)', marginTop: 4 }}>
+          <p style={{ fontSize: 'var(--font-caption)', color: 'rgba(255, 255, 255, 0.6)', marginTop: 4 }}>
             ≈ {(stats.balanceRFL * 1000).toLocaleString()}원
           </p>
 
           {/* QR 결제 안내 */}
           <div
             className="mt-4 pt-4 flex items-center gap-2"
-            style={{ borderTop: '1px solid var(--border)' }}
+            style={{ borderTop: '1px solid rgba(255, 255, 255, 0.2)' }}
           >
-            <QrCode size={16} style={{ color: 'var(--muted-foreground)', flexShrink: 0 }} />
-            <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>
+            <QrCode size={16} style={{ color: 'rgba(255, 255, 255, 0.7)', flexShrink: 0 }} />
+            <p style={{ fontSize: 'var(--font-caption)', color: 'rgba(255, 255, 255, 0.7)' }}>
               결제는 가맹점 QR을 휴대폰 카메라로 스캔하여 진행합니다
             </p>
           </div>
@@ -147,8 +147,8 @@ export default function BeneficiaryHomePage() {
               <button
                 type="button"
                 className="flex items-center gap-0.5"
-                style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}
-                onClick={() => navigate('/app?role=beneficiary&view=history')}
+                style={{ fontSize: 'var(--font-caption)', color: 'var(--primary-strong)' }}
+                onClick={() => navigate('/beneficiary/history')}
               >
                 전체보기
                 <ChevronRight size={14} />

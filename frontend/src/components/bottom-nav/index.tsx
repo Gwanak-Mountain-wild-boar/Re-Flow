@@ -1,5 +1,4 @@
 import { House, Heart, Receipt, ScanLine, Wallet } from 'lucide-react';
-import { cn } from '@/utils/cn';
 
 export type BottomNavKey =
   | 'home'
@@ -23,7 +22,10 @@ const items = [
 
 export default function BottomNav({ current, onChange }: BottomNavProps) {
   return (
-    <nav className="fixed bottom-0 left-1/2 z-40 w-full max-w-[430px] -translate-x-1/2 border-t border-[#1d2335] bg-[#0d1220]/95 backdrop-blur">
+    <nav
+      className="fixed bottom-0 left-1/2 z-40 w-full max-w-[430px] -translate-x-1/2 backdrop-blur"
+      style={{ borderTop: '1px solid var(--border)', background: 'rgba(10, 14, 24, 0.95)' }}
+    >
       <ul className="grid grid-cols-5 px-2 pb-5 pt-2">
         {items.map((item) => {
           const Icon = item.icon;
@@ -38,13 +40,14 @@ export default function BottomNav({ current, onChange }: BottomNavProps) {
               >
                 <Icon
                   size={18}
-                  className={cn(active ? 'text-[#7d84ff]' : 'text-[#77809d]')}
+                  style={{ color: active ? 'var(--primary-strong)' : 'var(--muted-foreground)' }}
                 />
                 <span
-                  className={cn(
-                    'text-[11px] font-medium',
-                    active ? 'text-white' : 'text-[#77809d]'
-                  )}
+                  style={{
+                    fontSize: 'var(--font-micro)',
+                    fontWeight: 'var(--weight-medium)',
+                    color: active ? '#ffffff' : 'var(--muted-foreground)',
+                  }}
                 >
                   {item.label}
                 </span>

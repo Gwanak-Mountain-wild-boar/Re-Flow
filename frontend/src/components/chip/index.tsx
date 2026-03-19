@@ -15,10 +15,11 @@ export default function Chip({ label, active = false, onClick, className }: Chip
       className={cn(
         'chip-base transition',
         active
-          ? 'border-transparent bg-[#7278e8] text-white'
-          : 'hover:border-[#39425f] hover:text-white',
+          ? 'border-transparent text-white'
+          : 'hover:border-[var(--border)] hover:text-white',
         className
       )}
+      style={active ? { background: 'var(--primary)' } : undefined}
     >
       {label}
     </button>

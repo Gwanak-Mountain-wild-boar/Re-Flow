@@ -28,6 +28,13 @@
   --input-border: #2d3a52;
   --input-placeholder: #626b88;
 
+  /* 버튼 변형 */
+  --btn-secondary-bg: #1e2d47;
+  --btn-secondary-hover: #253556;
+  --btn-secondary-border: #3d4f72;
+  --btn-ghost-text: #c2c8dd;
+  --btn-danger: #dc5c72;
+
   /* 배경 투명도 */
   --success-bg: rgba(34, 197, 94, 0.12);
   --warning-bg: rgba(249, 115, 22, 0.12);

@@ -22,7 +22,7 @@ export default function HomePage() {
 
         <div className="mt-6">
           <Card>
-            <p className="text-sm text-[#9ea6c1]">최근 기부 내역</p>
+            <p style={{ fontSize: 'var(--font-body)', color: 'var(--muted-foreground)' }}>최근 기부 내역</p>
           </Card>
         </div>
 
