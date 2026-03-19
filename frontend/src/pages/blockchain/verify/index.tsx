@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { verifyTransaction } from '@/api/blockchain';
-import Button from '@/components/button';
+import Button from '@/components/button/button';
 import Input from '@/components/input';
 import PageShell from '@/components/page-shell';
 import type { VerifyTransactionResponse } from '@/types/blockchain';
