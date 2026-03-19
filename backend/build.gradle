@@ -36,6 +36,7 @@ dependencies {
 	implementation 'org.flywaydb:flyway-database-postgresql'
 	
 	// 배치 처리
+	implementation 'org.springframework.boot:spring-boot-starter-batch'
 	implementation 'org.springframework.boot:spring-boot-starter-quartz'
 	
 	// 시큐리티
