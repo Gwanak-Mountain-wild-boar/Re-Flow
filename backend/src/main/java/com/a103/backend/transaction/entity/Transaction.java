@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
@@ -34,13 +35,13 @@ public class Transaction {
     private TransactionType transactionType;
 
     @Column(name = "token_amount", nullable = false)
-    private Long tokenAmount;
+    private BigDecimal tokenAmount;
 
     @Column(name = "period", nullable = false, length = 6)
     private String period;
 
-    @Column(name = "on_chain_tx_hash", nullable = false, length = 120)
-    private String onChainTxHash;
+    @Column(name = "onchain_tx_hash", nullable = false, length = 120)
+    private String onchainTxHash;
 
     @Column(name = "idempotency_key", nullable = false, length = 64)
     private String idempotencyKey;
