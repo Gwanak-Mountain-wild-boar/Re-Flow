@@ -2,6 +2,7 @@ package com.a103.backend.auth.service;
 
 import com.a103.backend.account.entity.Account;
 import com.a103.backend.account.repository.AccountRepository;
+import com.a103.backend.auth.dto.request.BeneficiarySignupRequest;
 import com.a103.backend.auth.dto.request.DonorSignupRequest;
 import com.a103.backend.auth.dto.request.LoginRequest;
 import com.a103.backend.auth.dto.request.StoreSignupRequest;
@@ -56,6 +57,30 @@ public class AuthService {
                 request.account(),
                 request.pin(),
                 User.RoleType.DONOR,
+                null,
+                null
+        );
+
+        return new LoginResponse(jwtTokenProvider.generateAccessToken(user));
+    }
+
+    @Transactional
+    public LoginResponse signupBeneficiary(BeneficiarySignupRequest request) {
+        if (userRepository.findByEmail(request.getEmail()).isPresent()) {
+            throw AuthException.emailAlreadyExists();
+        }
+
+        if (request.getDocument() == null || request.getDocument().isEmpty()) {
+            throw AuthException.documentRequired();
+        }
+
+        User user = createUser(
+                request.getEmail(),
+                request.getPassword(),
+                request.getName(),
+                null,
+                request.getPin(),
+                User.RoleType.BENEFICIARY,
                 null,
                 null
         );

@@ -1,5 +1,6 @@
 package com.a103.backend.auth.controller;
 
+import com.a103.backend.auth.dto.request.BeneficiarySignupRequest;
 import com.a103.backend.auth.dto.request.DonorSignupRequest;
 import com.a103.backend.auth.dto.request.LoginRequest;
 import com.a103.backend.auth.dto.request.StoreSignupRequest;
@@ -36,6 +37,20 @@ public class AuthController {
     public ResponseEntity<ApiResponse<LoginResponse>> signupDonor(@Valid @org.springframework.web.bind.annotation.RequestBody DonorSignupRequest request) {
         LoginResponse response = authService.signupDonor(request);
         return ResponseEntity.ok(ApiResponse.ok("회원가입에 성공했습니다.", response));
+    }
+
+    @Operation(summary = "수혜자 회원가입")
+    @RequestBody(
+            required = true,
+            content = @Content(
+                    mediaType = MediaType.MULTIPART_FORM_DATA_VALUE,
+                    schema = @Schema(implementation = BeneficiarySignupRequest.class)
+            )
+    )
+    @PostMapping(value = "/beneficiary", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<LoginResponse>> signupBeneficiary(@Valid @ModelAttribute BeneficiarySignupRequest request) {
+        LoginResponse response = authService.signupBeneficiary(request);
+        return ResponseEntity.ok(ApiResponse.ok("회원가입이 완료되었습니다.", response));
     }
 
     @Operation(summary = "가맹점 회원가입")
