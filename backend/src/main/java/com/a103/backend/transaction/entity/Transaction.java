@@ -58,7 +58,6 @@ public class Transaction {
         PAYMENT, // 결제 (수혜자->가게)
         DISTRIBUTION, // 분배 (지역->수혜자)
         CARRYOVER, // 이월 (지역->지역)
-        EXPIRATION, // 만료 (수혜자->지역)
         SETTLEMENT // 정산 (가게->소각)
     }
 }
