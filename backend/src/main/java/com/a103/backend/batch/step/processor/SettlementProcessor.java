@@ -24,7 +24,7 @@ public class SettlementProcessor implements ItemProcessor<PaymentSummary, Transa
                 .tokenAmount(summary.totalTokenAmount())
                 .period(period)
                 .idempotencyKey(UUID.randomUUID().toString())
-                .onChainTxHash("") // 블록체인 연동 후 채울 예정
+                .onchainTxHash("") // 블록체인 연동 후 채울 예정
                 .build();
     }
 }
