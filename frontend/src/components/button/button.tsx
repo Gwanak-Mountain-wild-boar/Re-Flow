@@ -15,8 +15,8 @@ const variantClasses: Record<ButtonVariant, string> = {
   primary:
     'bg-primary-gradient text-white shadow-primary hover:brightness-105 disabled:brightness-75',
   secondary:
-    'border border-[#2a3147] bg-[#151b2d] text-white hover:bg-[#1a2136] disabled:bg-[#151b2d]',
-  ghost: 'bg-transparent text-[#c2c8dd] hover:bg-[#141a2b]',
+    'border border-[#3d4f72] bg-[#1e2d47] text-white hover:bg-[#253556] disabled:bg-[#1e2d47]',
+  ghost: 'bg-transparent text-[#c2c8dd] hover:bg-[#1a2235]',
   danger: 'bg-[#dc5c72] text-white hover:brightness-105 disabled:brightness-75',
 };
 
