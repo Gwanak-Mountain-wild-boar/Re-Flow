@@ -181,7 +181,7 @@ cd fds
 python -m venv .venv
 
 # Windows
-source .venv/Scripts/activate
+.\.venv\Scripts\Activate.ps1
 # Mac/Linux
 source .venv/bin/activate
 

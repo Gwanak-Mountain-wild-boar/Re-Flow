@@ -1,0 +1,299 @@
+@import "tailwindcss";
+
+:root {
+  /* 배경 */
+  --background: #070a12;
+  --screen-background: #0a0e18;
+  --card: #1a2235;
+  --muted: #1a2235;
+  --input: #1e2840;
+
+  /* 텍스트 */
+  --foreground: #ffffff;
+  --muted-foreground: #8e95b2;
+
+  /* 브랜드 */
+  --primary: #2563EB;
+  --primary-strong: #3B82F6;
+
+  /* 상태 */
+  --success: #22C55E;
+  --warning: #F97316;
+  --danger: #EF4444;
+  --info: #3B82F6;
+
+  /* 테두리 */
+  --border: #2d3a52;
+  --card-border: #2d3a52;
+  --input-border: #2d3a52;
+  --input-placeholder: #626b88;
+
+  /* 버튼 변형 */
+  --btn-secondary-bg: #1e2d47;
+  --btn-secondary-hover: #253556;
+  --btn-secondary-border: #3d4f72;
+  --btn-ghost-text: #c2c8dd;
+  --btn-danger: #dc5c72;
+
+  /* 배경 투명도 */
+  --success-bg: rgba(34, 197, 94, 0.12);
+  --warning-bg: rgba(249, 115, 22, 0.12);
+  --danger-bg: rgba(239, 68, 68, 0.12);
+  --primary-bg: rgba(37, 99, 235, 0.12);
+
+  /* 타이포그래피 */
+  --font-h1: 20px;
+  --font-h2: 18px;
+  --font-h3: 16px;
+  --font-body: 14px;
+  --font-caption: 12px;
+  --font-micro: 11px;
+  --font-button: 15px;
+  --font-amount-large: 32px;
+
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* Border Radius */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-button: 12px;
+  --radius-full: 9999px;
+
+  /* Shadow */
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --shadow-card-elevated: 0 4px 16px rgba(0, 0, 0, 0.5);
+  --shadow-primary: 0 4px 12px rgba(37, 99, 235, 0.35);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: var(--background);
+  color: var(--foreground);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-family:
+    'Pretendard',
+    'Apple SD Gothic Neo',
+    'Noto Sans KR',
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  border: 0;
+  background: none;
+  padding: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* ── 레이아웃 ── */
+
+.app-screen {
+  width: 100%;
+  max-width: 430px;
+  min-height: 100vh;
+  margin: 0 auto;
+  background-color: var(--screen-background);
+}
+
+.page {
+  min-height: 100vh;
+  background-color: var(--screen-background);
+  color: var(--foreground);
+}
+
+.page-content {
+  padding: 16px 16px 96px;
+}
+
+/* ── 타이포그래피 ── */
+
+.section-title {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.section-description {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--muted-foreground);
+}
+
+/* ── 카드 ── */
+
+.card-base {
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+}
+
+.card-interactive {
+  transition:
+    transform 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.card-interactive:hover {
+  border-color: #3d4f72;
+}
+
+.card-interactive:active {
+  transform: scale(0.99);
+}
+
+/* ── 입력 ── */
+
+.input-base {
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-button);
+  background-color: var(--input);
+  color: #ffffff;
+  font-size: var(--font-body);
+  outline: none;
+}
+
+.input-base::placeholder {
+  color: var(--input-placeholder);
+}
+
+.input-base:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+}
+
+/* ── 칩 ── */
+
+.chip-base {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #2d3a52;
+  border-radius: var(--radius-full);
+  background-color: #1a2235;
+  padding: 8px 16px;
+  color: #a4abc3;
+  font-size: var(--font-caption);
+  font-weight: var(--weight-medium);
+}
+
+/* ── 탭 ── */
+
+.tab-base {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: var(--radius-md);
+  font-size: var(--font-body);
+  font-weight: var(--weight-medium);
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.tab-active {
+  background-color: var(--primary);
+  color: #ffffff;
+}
+
+.tab-inactive {
+  background-color: #1a2235;
+  color: #9ca3bd;
+}
+
+/* ── 태그/뱃지 ── */
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-micro);
+  font-weight: var(--weight-semibold);
+}
+
+.tag-done {
+  background: rgba(34, 197, 94, 0.15);
+  color: #22C55E;
+}
+
+.tag-ongoing {
+  background: rgba(37, 99, 235, 0.20);
+  color: #60A5FA;
+}
+
+.tag-cancel {
+  background: rgba(239, 68, 68, 0.15);
+  color: #EF4444;
+}
+
+/* ── 유틸 ── */
+
+.bottom-safe {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 24px);
+}
+
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+.text-gradient {
+  background: linear-gradient(90deg, #60A5FA 0%, #93C5FD 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.bg-card-gradient {
+  background: linear-gradient(180deg, rgba(26, 34, 53, 1) 0%, rgba(10, 14, 24, 1) 100%);
+}
+
+.bg-primary-gradient {
+  background: linear-gradient(90deg, #2563EB 0%, #3B82F6 100%);
+}
+
+.shadow-primary {
+  box-shadow: var(--shadow-primary);
+}
