@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 
 @Slf4j
@@ -100,7 +101,8 @@ public class IssuanceService {
 
             Transaction savedTransaction = saveIssuanceTransaction(
                     donor.getUserId(),
-                    request.getAmount(),
+                    BigDecimal.valueOf(request.getAmount())
+                            .divide(BigDecimal.valueOf(1000), 3, RoundingMode.DOWN),
                     request.getPeriod(),
                     mintResult.getTransactionHash(),
                     idempotencyKey
@@ -144,7 +146,7 @@ public class IssuanceService {
             );
         }
 
-        if (request.getAmount() == null || request.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+        if (request.getAmount() == null || request.getAmount() <= 0) {
             throw new BusinessException(
                     "INVALID_REQUEST",
                     "amount must be greater than 0",
@@ -189,11 +191,11 @@ public class IssuanceService {
         }
     }
 
-    private MintTokenResponse executeIssuanceOnChain(String donorWalletAddress, BigDecimal amount) {
+    private MintTokenResponse executeIssuanceOnChain(String donorWalletAddress, Long amount) {
         try {
             return blockchainManagerService.buyDonationToken(
                     donorWalletAddress,
-                    BigInteger.valueOf(amount.longValue())
+                    BigInteger.valueOf(amount)
             );
         } catch (Exception e) {
             log.error("블록체인 토큰 발급 실패 - walletAddress={}, amount={}", donorWalletAddress, amount, e);
