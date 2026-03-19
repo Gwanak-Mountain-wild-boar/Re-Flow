@@ -1,0 +1,162 @@
+version: '3.8'
+
+# ✨ 공통 로깅 설정 (로그 파일이 너무 커지는 것을 방지, 예시의 *default-logging 해결)
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  # 1. Traefik (Edge Router & Proxy & Observability)
+  traefik:
+    image: traefik:v2.10
+    container_name: traefik
+    command:
+      - "--api.insecure=true"
+      - "--api.dashboard=true"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.websecure.address=:443"
+      - "--entrypoints.web.http.redirections.entryPoint.to=websecure"
+      - "--entrypoints.web.http.redirections.entryPoint.scheme=https"
+      - "--providers.file.filename=/etc/traefik/tls.yml"
+      - "--providers.file.watch=true"
+      # 관측성 (로깅, 메트릭, 트레이싱)
+      - "--accesslog=true"
+      - "--accesslog.filepath=/var/log/traefik/access.log"
+      - "--accesslog.format=json"
+      - "--log.level=INFO"
+      - "--metrics.prometheus=true"
+      - "--metrics.prometheus.addRoutersLabels=true"
+      - "--tracing.jaeger=true"
+      - "--tracing.jaeger.localAgentHostPort=jaeger:6831"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "8080:8080" # 외부 노출 방지 (로컬호스트 바인딩)
+    volumes:
+       - "/var/run/docker.sock:/var/run/docker.sock:ro"
+       - "/etc/letsencrypt:/etc/letsencrypt:ro" # ✨ 기존 환경 유지
+       - "./tls.yml:/etc/traefik/tls.yml:ro"    # ✨ 기존 환경 유지
+       - "./traefik-logs:/var/log/traefik"      # 액세스 로그 파일 영구 저장
+    restart: always
+    networks:
+      - shared-network
+    depends_on:
+      - jaeger
+    logging: *default-logging
+
+  # [NEW] 1-2. Dozzle (전체 컨테이너 로그 실시간 뷰어)
+  dozzle:
+    image: amir20/dozzle:latest
+    container_name: dozzle
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+    ports:
+      - "8088:8080"
+    restart: always
+    networks:
+      - shared-network
+    logging: *default-logging
+
+  # 2. PostgreSQL
+  db:
+    image: postgres:15-alpine
+    container_name: postgres_db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      TZ: Asia/Seoul
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: always
+    networks:
+      - shared-network
+    logging: *default-logging
+
+  # 3. Redis
+  redis:
+    image: redis:7-alpine
+    container_name: redis_cache
+    command: redis-server --requirepass ${REDIS_PASSWORD} --appendonly yes
+    volumes:
+      - redis_data:/data
+    restart: always
+    networks:
+      - shared-network
+    logging: *default-logging
+
+  # 4. Redis Commander
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: redis_commander
+    environment:
+      - REDIS_HOSTS=local:redis:6379:0:${REDIS_PASSWORD}
+      - HTTP_USER=${REDIS_COMMANDER_USER}
+      - HTTP_PASSWORD=${REDIS_COMMANDER_PASSWORD}
+    ports:
+      - "8081:8081"
+    depends_on:
+      - redis
+    restart: always
+    networks:
+      - shared-network
+    logging: *default-logging
+
+  # 5. Jenkins (CI/CD)
+  jenkins:
+    image: jenkins/jenkins:lts
+    container_name: jenkins
+    user: root
+    environment:
+      - TZ=Asia/Seoul
+    ports:
+      - "8082:8080"
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - "/var/run/docker.sock:/var/run/docker.sock"
+      - "/usr/bin/docker:/usr/bin/docker"
+      - "/usr/libexec/docker/cli-plugins/docker-compose:/usr/libexec/docker/cli-plugins/docker-compose"
+    restart: always
+    networks:
+      - shared-network
+    logging: *default-logging
+
+  # 6. Hardhat Local Node (블록체인) - 컨트랙트 자동 배포 포함
+  hardhat:
+    build: ./blockchain
+    container_name: hardhat_node
+    ports:
+      - "8545:8545"
+    volumes:
+      - .:/project   # deploy.js가 /project/backend/.env, /project/frontend/.env에 주소 기록
+    restart: always
+    networks:
+      - shared-network
+    logging: *default-logging
+
+  # 7. Jaeger (Tracing)
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    container_name: jaeger
+    environment:
+      - COLLECTOR_ZIPKIN_HOST_PORT=:9411
+    ports:
+      - "127.0.0.1:16686:16686"
+    restart: always
+    networks:
+      - shared-network
+    logging: *default-logging
+
+volumes:
+  postgres_data:
+  redis_data:
+  jenkins_home:
+
+networks:
+  shared-network:
+    name: s14p21a103_network
+    driver: bridge
