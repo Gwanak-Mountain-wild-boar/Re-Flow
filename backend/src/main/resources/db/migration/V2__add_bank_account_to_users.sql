@@ -1,0 +1,2 @@
+ALTER TABLE users
+ADD COLUMN bank_account VARCHAR(30);
