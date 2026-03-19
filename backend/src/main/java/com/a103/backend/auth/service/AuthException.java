@@ -25,4 +25,20 @@ public class AuthException extends RuntimeException {
     public static AuthException emailAlreadyExists() {
         return new AuthException(HttpStatus.BAD_REQUEST, "이미 가입된 이메일입니다.", "EMAIL_ALREADY_EXISTS");
     }
+
+    public static AuthException documentRequired() {
+        return new AuthException(HttpStatus.BAD_REQUEST, "증빙 서류가 필요합니다.", "DOCUMENT_REQUIRED");
+    }
+
+    public static AuthException invalidRegionCode() {
+        return new AuthException(HttpStatus.BAD_REQUEST, "유효하지 않은 지역코드입니다.", "INVALID_REGION_CODE");
+    }
+
+    public static AuthException invalidStoreCategory() {
+        return new AuthException(HttpStatus.BAD_REQUEST, "유효하지 않은 가맹점 카테고리입니다.", "INVALID_STORE_CATEGORY");
+    }
+
+    public static AuthException invalidAddress() {
+        return new AuthException(HttpStatus.BAD_REQUEST, "유효하지 않은 주소입니다.", "INVALID_ADDRESS");
+    }
 }
