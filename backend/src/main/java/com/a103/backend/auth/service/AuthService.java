@@ -44,6 +44,22 @@ public class AuthService {
         return new LoginResponse(accessToken);
     }
 
+    @Transactional(readOnly = true)
+    public void logout(String authorizationHeader) {
+        if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
+            throw AuthException.invalidAuthorizationHeader();
+        }
+
+        String accessToken = authorizationHeader.substring(7).trim();
+        if (accessToken.isEmpty()) {
+            throw AuthException.invalidAuthorizationHeader();
+        }
+
+        if (!jwtTokenProvider.validateToken(accessToken)) {
+            throw AuthException.invalidAccessToken();
+        }
+    }
+
     @Transactional
     public LoginResponse signupDonor(DonorSignupRequest request) {
         if (userRepository.findByEmail(request.email()).isPresent()) {

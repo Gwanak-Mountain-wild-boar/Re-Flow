@@ -41,4 +41,12 @@ public class AuthException extends RuntimeException {
     public static AuthException invalidAddress() {
         return new AuthException(HttpStatus.BAD_REQUEST, "유효하지 않은 주소입니다.", "INVALID_ADDRESS");
     }
+
+    public static AuthException invalidAuthorizationHeader() {
+        return new AuthException(HttpStatus.BAD_REQUEST, "유효하지 않은 인증 헤더입니다.", "INVALID_AUTHORIZATION_HEADER");
+    }
+
+    public static AuthException invalidAccessToken() {
+        return new AuthException(HttpStatus.BAD_REQUEST, "유효하지 않은 액세스 토큰입니다.", "INVALID_ACCESS_TOKEN");
+    }
 }
