@@ -1,9 +1,9 @@
-require('dotenv').config();
-require('@nomicfoundation/hardhat-toolbox');
+import 'dotenv/config';
+import '@nomicfoundation/hardhat-toolbox';
 
 const { MUMBAI_RPC_URL, DEPLOYER_PRIVATE_KEY, POLYGONSCAN_API_KEY } = process.env;
 
-module.exports = {
+export default {
   solidity: {
     compilers: [
       { version: '0.8.20' },

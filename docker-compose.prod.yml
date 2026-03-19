@@ -125,15 +125,14 @@ services:
       - shared-network
     logging: *default-logging
 
-  # 6. Hardhat Local Node (블록체인)
+  # 6. Hardhat Local Node (블록체인) - 컨트랙트 자동 배포 포함
   hardhat:
-    image: node:22-alpine 
+    build: ./blockchain
     container_name: hardhat_node
-    working_dir: /app
-    command: >
-      sh -c 'npm init -y && npm pkg set type="module" && npm install hardhat && echo "export default {solidity:\"0.8.20\"};" > hardhat.config.js && npx hardhat node --hostname 0.0.0.0'
     ports:
       - "8545:8545"
+    volumes:
+      - .:/project   # deploy.js가 /project/backend/.env, /project/frontend/.env에 주소 기록
     restart: always
     networks:
       - shared-network
