@@ -49,7 +49,6 @@ contract DonationPlatform is ReentrancyGuard {
     struct Allocation {
         uint256 totalAllocated;     // 누적으로 부여받은 총 토큰 양
         uint256 spent;              // 상점에서 이미 결제에 사용한 토큰 양
-        uint256 expiresAt;          // 토큰의 만료 시간 (타임스탬프 기준)
         bool exists;                // 배분 정보가 초기화(존재)되었는지 여부
     }
 
@@ -115,16 +114,28 @@ contract DonationPlatform is ReentrancyGuard {
     // 기부 ID -> 기부 상세 내역 맵핑
     mapping(uint256 => RegionDonation) public regionDonations;
 
+    // 지역 분배 상태 (청크 기반 분배 지원)
+    struct DistributionState {
+        uint256 lockedAmount;       // 분배용으로 잠긴 토큰 총액
+        uint256 totalDistributed;   // 현재까지 실제 분배된 누적 금액
+        uint256 amountPerPerson;    // 1회 분배 시 1인당 지급액 (최초 청크에서 결정)
+        bool active;                // 분배 진행 중 여부
+    }
+    // 지역ID -> 현재 진행 중인 분배 상태
+    mapping(uint256 => DistributionState) public distributionStates;
+
     // ==========================================
     // 4. 이벤트(Events) - 오프체인 모니터링 용도
     // ==========================================
     event DonationTokenPurchased(address indexed donor, uint256 coinAmount, uint256 tokenAmount);
+    event DonorTokenRefunded(address indexed donor, uint256 amount);
     event DonatedToRegion(uint256 indexed donationId, address indexed donor, uint256 indexed regionId, uint256 amount);
     event RegionDonationCancelled(uint256 indexed donationId, address indexed donor);
     event RegionDonationConfirmed(uint256 indexed donationId, uint256 indexed regionId, uint256 amount);
     event RegionCarryOver(uint256 indexed regionId, uint256 totalAmount);
     event RegionDistributed(uint256 indexed regionId, uint256 totalAmount, uint256 perPerson, uint256 leftoverAmount);
-    event AllocationExpired(uint256 indexed regionId, address indexed beneficiary, uint256 unusedAmount);
+    event RegionFundsCollected(uint256 indexed regionId, uint256 lockedAmount);
+    event RegionChunkDistributed(uint256 indexed regionId, uint256 count, uint256 amountPerPerson);
     event Spent(uint256 indexed spendId, address indexed beneficiary, address indexed store, uint256 regionId, uint256 amount);
     event SpendCancelled(uint256 indexed spendId, address indexed initiator);
     event SettlementRequested(uint256 indexed settlementId, address indexed store, uint256 amount);
@@ -193,15 +204,27 @@ contract DonationPlatform is ReentrancyGuard {
     /// @notice 기부자가 웹/앱에서 원화(PG)로 결제한 것이 확인되면, 플랫폼(백엔드)이 호출하여 토큰을 발행해줍니다.
     /// @dev 이 트랜잭션의 가스비는 API를 호출하는 백엔드 관리자 지갑에서 지불됩니다.
     /// @param donor 토큰을 수령할 기부자의 지갑 주소
-    /// @param amount 토큰 수량 (예: 1원 = 1토큰)
+    /// @param amount 결제 금액 (원화). 1,000원 = 1.000 DNT (decimals=3 적용)
     function buyDonationToken(address donor, uint256 amount) external onlyPlatform nonReentrant {
         require(amount > 0, unicode"Zero amount (발행할 토큰이 0보다 커야 합니다)");
         
-        // 기부자에게 토큰 발행
+        // 기부자에게 토큰 발행 (amount 단위 = 원화 = 최소 토큰 단위, 1,000 units = 1.000 토큰)
         donationToken.mint(donor, amount);
         
-        // 두번째 파라미터(코인송금액)는 0으로 처리하거나, 추후 이벤트를 수정할 수 있습니다.
-        emit DonationTokenPurchased(donor, 0, amount);
+        emit DonationTokenPurchased(donor, amount, amount);
+    }
+
+    /// @notice 기부자가 아직 기부하지 않은 보유 토큰을 원화 환불 처리할 때 호출합니다 (플랫폼 전용).
+    /// @dev 백엔드에서 오프체인 원화 환불을 처리한 뒤 이 함수를 호출하여 온체인 토큰을 소각합니다.
+    /// @param donor 환불받을 기부자의 지갑 주소
+    /// @param amount 소각할 토큰 수량 (환불 금액)
+    function refundDonorToken(address donor, uint256 amount) external onlyPlatform nonReentrant {
+        require(amount > 0, unicode"Zero amount (환불할 토큰이 0보다 커야 합니다)");
+        require(donationToken.balanceOf(donor) >= amount, unicode"Insufficient balance (기부자의 토큰 잔액이 부족합니다)");
+
+        donationToken.burn(donor, amount);
+
+        emit DonorTokenRefunded(donor, amount);
     }
 
     /// @notice 기부자가 자신이 보유한 기부 토큰을 특정 지역의 풀로 보냅니다.
@@ -259,84 +282,114 @@ contract DonationPlatform is ReentrancyGuard {
         emit RegionDonationConfirmed(donationId, d.regionId, d.amount);
     }
 
+    /// @notice 여러 건의 PENDING 기부를 한 번에 일괄 확정합니다 (분배 시작 전 호출용).
+    /// @dev PENDING이 아닌 건은 조용히 스킵합니다. 분배 진행 중에는 호출 불가합니다.
+    /// @param donationIds 확정할 기부 내역 ID 배열
+    function confirmRegionDonationBatch(uint256[] calldata donationIds) external onlyPlatform {
+        for (uint256 i = 0; i < donationIds.length; i++) {
+            RegionDonation storage d = regionDonations[donationIds[i]];
+            if (d.status != DonationStatus.PENDING) continue;
+
+            d.status = DonationStatus.CONFIRMED;
+            regionPools[d.regionId].currentBalance += d.amount;
+
+            emit RegionDonationConfirmed(donationIds[i], d.regionId, d.amount);
+        }
+    }
+
     /* ------------------------------------------
        B. 지역 분배 및 만료 처리 (Distribution & Expiry)
     ------------------------------------------ */
-    
-    /// @notice 모인 지역 풀의 기부금을 최소 금액 충족 여부에 따라 N/1로 수혜자들에게 배분하거나, 미달 시 다음 달로 이월시킵니다.
+
+    /// @notice [1단계] 지역 풀 자금을 수집하고 분배용으로 잠급니다.
+    /// @dev 현재 잔고+이월금을 잠급니다. 최소 목표액 미달 시 자동으로 이월 처리되고 함수가 종료됩니다.
     /// @param regionId 처리할 지역 ID
-    /// @param beneficiaries 분배를 받을 수혜자들의 주소 목록
-    /// @param expiresAt 배분된 토큰의 사용 기한(만료 타임스탬프)
-    function processRegion(uint256 regionId, address[] calldata beneficiaries, uint256 expiresAt) external onlyPlatform {
+    function collectRegionFunds(uint256 regionId) external onlyPlatform {
+        require(!distributionStates[regionId].active, unicode"Distribution in progress (이미 분배 진행 중입니다)");
+
         RegionPool storage pool = regionPools[regionId];
 
-        // 1. 기존 수혜자들에게 배분되었지만 아직 만료 기간이 지난 돈들을 먼저 
-        //    지역 풀로 회수 처리합니다. (이를 통해 확보된 금액도 이번 회차 분배에 합쳐짐)
-        for (uint256 i = 0; i < beneficiaries.length; i++) {
-             _reclaimExpired(regionId, beneficiaries[i]);
-        }
-
-        // 현재 잔액 + 저번 달 থেকে 이월된 잔액의 총합
+        // 확정 기부금 + 이월 잔고 합산
         uint256 total = pool.currentBalance + pool.carryOverBalance;
 
-        // 2. 최소 달성 목표액(minThreshold)에 도달했는지 확인
+        // 2. 최소 목표액 미달 시 이월 처리 후 종료
         if (total < pool.minThreshold) {
-            // 미달 시 전액을 다시 이월(carry over)금액으로 묶어두고 종료함
             pool.carryOverBalance = total;
             pool.currentBalance = 0;
             emit RegionCarryOver(regionId, total);
             return;
         }
 
-        // 3. 목표액 도달 시 수혜자 수만큼 공평하게 분배 진행
-        uint256 n = beneficiaries.length;
-        require(n > 0, unicode"No beneficiaries (수혜자 목록이 비어있습니다)");
-
-        uint256 perPerson = total / n;                  // 1인당 배분액
-        uint256 leftover = total - (perPerson * n);       // 나눗셈 후 생기는 짜투리 잔액
-
-        // 수혜자들의 배분 상태(Allocation)를 업데이트함 
-        for (uint256 i = 0; i < n; i++) {
-            Allocation storage alloc = allocations[regionId][beneficiaries[i]];
-            
-            alloc.totalAllocated += perPerson; // 누적 한도에 추가 배분
-            alloc.expiresAt = expiresAt;       // 새 만료일 설정
-            alloc.exists = true;               // 계정 활성 상태 부여
-        }
-
-        // 짜투리 잔액은 지역 풀에 남겨 다음에 쓰이도록 함
-        pool.currentBalance = leftover;
+        // 3. 자금을 잠금 상태로 전환 (풀 잔고 초기화)
+        distributionStates[regionId] = DistributionState({
+            lockedAmount: total,
+            totalDistributed: 0,
+            amountPerPerson: 0,
+            active: true
+        });
+        pool.currentBalance = 0;
         pool.carryOverBalance = 0;
 
-        emit RegionDistributed(regionId, total, perPerson, leftover);
+        emit RegionFundsCollected(regionId, total);
     }
 
-    /// @notice 수혜자의 만료된 토큰을 지역 풀로 귀속시키는 외부 수동 호출용 함수 (플랫폼 운영자용)
-    function reclaimExpired(uint256 regionId, address beneficiary) external onlyPlatform {
-        _reclaimExpired(regionId, beneficiary);
-    }
+    /// @notice [2단계] 잠긴 자금으로 수혜자 청크에게 토큰을 분배합니다.
+    /// @dev 백엔드에서 계산한 1인당 금액을 파라미터로 전달합니다. 전체 수혜자를 청크로 나눠 반복 호출 가능합니다.
+    ///      최초 청크 호출 시 1인당 금액이 확정되며, 이후 호출에서는 동일한 값만 허용됩니다.
+    /// @param regionId 처리할 지역 ID
+    /// @param beneficiaries 이번 청크의 수혜자 주소 목록
+    /// @param amountPerPerson 수혜자 1인당 지급할 토큰 금액 (백엔드에서 계산)
+    function distributeChunk(uint256 regionId, address[] calldata beneficiaries, uint256 amountPerPerson) external onlyPlatform {
+        DistributionState storage dist = distributionStates[regionId];
+        require(dist.active, unicode"No active distribution (진행 중인 분배가 없습니다)");
+        require(beneficiaries.length > 0, unicode"No beneficiaries (수혜자 목록이 비어있습니다)");
 
-    /// @dev 내부적으로 수혜자의 만료된 미사용 토큰을 계산하고 풀 잔고로 되돌려줍니다.
-    function _reclaimExpired(uint256 regionId, address beneficiary) internal {
-        Allocation storage alloc = allocations[regionId][beneficiary];
-
-        // 배정받은 적이 없거나, 아직 만료 기간이 지나지 않았다면 함수 종료
-        if (!alloc.exists) return;
-        if (alloc.expiresAt > block.timestamp) return; 
-
-        // 사용하고 남은 미사용액 (unused) 계산
-        uint256 unused = alloc.totalAllocated - alloc.spent;
-        if (unused > 0) {
-            // 남은 금액을 해당 지역 풀 잔고에 반환시킴
-            RegionPool storage pool = regionPools[regionId];
-            pool.currentBalance += unused;
+        // 최초 청크 호출 시 1인당 금액 고정; 이후 호출에서는 일관성 검증
+        if (dist.amountPerPerson == 0) {
+            require(amountPerPerson > 0, unicode"Invalid amount (1인당 금액은 0보다 커야 합니다)");
+            dist.amountPerPerson = amountPerPerson;
+        } else {
+            require(dist.amountPerPerson == amountPerPerson, unicode"Amount mismatch (이전 청크와 1인당 금액이 다릅니다)");
         }
 
-        // 배당금 초기화: 썼던 만큼을 총 할당액으로 세팅 (가용 잔고 0으로 만듦)
-        alloc.totalAllocated = alloc.spent; 
-        alloc.exists = false;
+        uint256 totalChunk = amountPerPerson * beneficiaries.length;
+        require(dist.lockedAmount >= totalChunk, unicode"Insufficient locked funds (잠긴 자금이 부족합니다)");
 
-        emit AllocationExpired(regionId, beneficiary, unused);
+        // 수혜자 배분 상태(Allocation) 업데이트
+        for (uint256 i = 0; i < beneficiaries.length; i++) {
+            Allocation storage alloc = allocations[regionId][beneficiaries[i]];
+            alloc.totalAllocated += amountPerPerson;
+            alloc.exists = true;
+        }
+
+        dist.lockedAmount -= totalChunk;
+        dist.totalDistributed += totalChunk;
+
+        emit RegionChunkDistributed(regionId, beneficiaries.length, amountPerPerson);
+    }
+
+    /// @notice [3단계] 모든 청크 분배 완료 후 짜투리 잔액을 이월 처리하고 분배를 종료합니다.
+    /// @param regionId 처리할 지역 ID
+    function finalizeDistribution(uint256 regionId) external onlyPlatform {
+        DistributionState storage dist = distributionStates[regionId];
+        require(dist.active, unicode"No active distribution (진행 중인 분배가 없습니다)");
+
+        uint256 leftover = dist.lockedAmount;
+        uint256 totalDistributed = dist.totalDistributed;
+        uint256 amountPerPerson = dist.amountPerPerson;
+
+        // 짜투리 잔액은 다음 회차로 이월
+        if (leftover > 0) {
+            regionPools[regionId].carryOverBalance = leftover;
+        }
+
+        // 분배 상태 초기화
+        dist.active = false;
+        dist.lockedAmount = 0;
+        dist.totalDistributed = 0;
+        dist.amountPerPerson = 0;
+
+        emit RegionDistributed(regionId, totalDistributed, amountPerPerson, leftover);
     }
 
     /* ------------------------------------------
@@ -353,7 +406,6 @@ contract DonationPlatform is ReentrancyGuard {
         require(roles[beneficiary] == Role.BENEFICIARY, unicode"Not beneficiary");
         Allocation storage alloc = allocations[regionId][beneficiary];
         require(alloc.exists, unicode"No allocation (배정된 기부금이 없습니다)");
-        require(block.timestamp <= alloc.expiresAt, unicode"Allocation expired (이용 기간이 만료되었습니다)");
 
         // 잔여 가용액 확인 (총 할당액 - 기사용액)
         uint256 available = alloc.totalAllocated - alloc.spent;

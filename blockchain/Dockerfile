@@ -1,14 +1,18 @@
-FROM node:20-alpine
+FROM node:22-alpine
+
+RUN apk add --no-cache wget
 
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm install
+RUN npm install --legacy-peer-deps
 
 COPY . .
+
+RUN sed -i 's/\r//' start.sh && chmod +x start.sh
 
 # Hardhat 로컬 노드용 포트
 EXPOSE 8545
 
-# 호스트(0.0.0.0) 외부망 연결 허용 옵션을 주어 도커 네트워크 외부/내부 모두에서 접근 가능하도록 실행
-CMD ["npx", "hardhat", "node", "--hostname", "0.0.0.0"]
+# 노드 시작 후 컨트랙트 자동 배포
+CMD ["sh", "start.sh"]

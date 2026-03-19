@@ -100,7 +100,7 @@ CREATE TABLE transactions (
                               sender_id           INT NULL,
                               receiver_id         INT NULL,
                               transaction_type    transaction_type NOT NULL,
-                              token_amount        BIGINT NOT NULL,
+                              token_amount        NUMERIC(8, 3) NOT NULL,
                               period              CHAR(6) NOT NULL, -- yyyymm
                               onchain_tx_hash     VARCHAR(120) NOT NULL,
                               idempotency_key     VARCHAR(64) NOT NULL,
@@ -145,9 +145,9 @@ CREATE TABLE statistics (
                             stat_day            CHAR(6) NOT NULL, -- yymmdd
                             period              CHAR(6) NOT NULL, -- yyyymm
                             region_id           INT NOT NULL,
-                            donation_sum        BIGINT NOT NULL,
+                            donation_sum        BIGINT NOT NULL, -- 현금
                             donation_count      INT NOT NULL,
-                            token_usage_sum     NUMERIC(18, 3) NOT NULL,
+                            token_usage_sum     NUMERIC(18, 3) NOT NULL, -- token
                             beneficiary_count   INT NOT NULL,
                             store_count         INT NOT NULL,
 
@@ -157,3 +157,7 @@ CREATE TABLE statistics (
                                 FOREIGN KEY (region_id)
                                     REFERENCES regions(region_id)
 );
+
+ALTER TABLE users
+ADD COLUMN bank_account VARCHAR(30);
+
