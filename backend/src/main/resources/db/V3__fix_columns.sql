@@ -30,7 +30,7 @@ CREATE TYPE transaction_type AS ENUM (
     'PAYMENT',
     'DISTRIBUTION',
     'CARRYOVER',
-    'EXPIRATION',
+--     'EXPIRATION',
     'SETTLEMENT'
 );
 
