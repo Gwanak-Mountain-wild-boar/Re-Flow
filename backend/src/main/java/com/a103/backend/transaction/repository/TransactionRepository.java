@@ -1,9 +1,12 @@
 package com.a103.backend.transaction.repository;
 
+import com.a103.backend.batch.dto.PaymentSummary;
 import com.a103.backend.transaction.entity.Transaction;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+
+import java.util.List;
 
 public interface TransactionRepository extends JpaRepository<Transaction, Integer> {
 
@@ -34,19 +37,15 @@ public interface TransactionRepository extends JpaRepository<Transaction, Intege
             @Param("period") String period,
             @Param("transactionType") Transaction.TransactionType transactionType
     );
-
     @Query("""
-        select coalesce(sum(t.tokenAmount), 0)
-        from Transaction t
-        where t.transactionType = :transactionType
-          and t.senderId = :senderId
-          and t.receiverId = :receiverId
-          and t.period = :period
-    """)
-    Long sumPaymentAmountBySenderIdAndReceiverIdAndPeriod(
-            @Param("senderId") Integer senderId,
-            @Param("receiverId") Integer receiverId,
-            @Param("period") String period,
-            @Param("transactionType") Transaction.TransactionType transactionType
-    );
+            SELECT new com.a103.backend.batch.dto.PaymentSummary(
+                t.receiverId,
+                SUM(t.tokenAmount)
+            )
+            FROM Transaction t
+            WHERE t.transactionType = 'PAYMENT'
+              AND t.period = :period
+            GROUP BY t.receiverId
+            """)
+    List<PaymentSummary> findPaymentSummaryByPeriod(@Param("period") String period);
 }

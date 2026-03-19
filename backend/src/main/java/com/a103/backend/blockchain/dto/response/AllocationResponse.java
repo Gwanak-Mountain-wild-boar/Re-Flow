@@ -18,9 +18,6 @@ public class AllocationResponse {
     @Schema(description = "실제 사용 가능한 잔여 금액 (totalAllocated - spent)")
     private long available;
 
-    @Schema(description = "만료 타임스탬프")
-    private long expiresAt;
-
     @Schema(description = "배분 정보 존재 여부")
     private boolean exists;
 }

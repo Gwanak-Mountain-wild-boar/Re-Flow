@@ -61,6 +61,17 @@ public class BlockchainController {
         }
     }
 
+    @Operation(summary = "기부자 토큰 환불 소각 (refundDonorToken)", description = "백엔드에서 원화 환불 처리 완료 후 호출. 기부자 지갑의 토큰을 소각합니다.")
+    @PostMapping("/refund")
+    public ResponseEntity<BlockchainTxResponse> refundDonorToken(@RequestBody RefundDonorTokenRequest req) {
+        try {
+            return ResponseEntity.ok(blockchainService.refundDonorToken(req.getDonor(), new BigInteger(req.getAmount())));
+        } catch (Exception e) {
+            log.error("Refund Donor Token Error", e);
+            return ResponseEntity.internalServerError().body(BlockchainTxResponse.fail(e.getMessage()));
+        }
+    }
+
     @Operation(summary = "지역에 기부 (donateToRegion)", description = "기부자가 특정 지역 풀로 토큰 기부")
     @PostMapping("/donate/region")
     public ResponseEntity<DonateTxResponse> donateToRegion(@RequestBody DonateRequest req) {
@@ -156,6 +167,17 @@ public class BlockchainController {
         }
     }
 
+    @Operation(summary = "지역 기금 일괄 확정 (confirmRegionDonationBatch)", description = "PENDING 기부 여러 건을 한 번에 확정. collectRegionFunds 호출 전 사용 권장.")
+    @PostMapping("/donate/region/confirm/batch")
+    public ResponseEntity<BlockchainTxResponse> confirmRegionDonationBatch(@RequestBody ConfirmRegionDonationBatchRequest req) {
+        try {
+            return ResponseEntity.ok(blockchainService.confirmRegionDonationBatch(req.getDonationIds()));
+        } catch (Exception e) {
+            log.error("Confirm Region Donation Batch Error", e);
+            return ResponseEntity.internalServerError().body(BlockchainTxResponse.fail(e.getMessage()));
+        }
+    }
+
     @Operation(summary = "토큰 결제 취소 (cancelSpend)", description = "완료된 결제를 취소하고 수혜자 잔액 복구")
     @PostMapping("/spend/cancel")
     public ResponseEntity<CancelSpendResponse> cancelSpend(@RequestBody CancelSpendRequest req) {
@@ -167,13 +189,42 @@ public class BlockchainController {
         }
     }
 
-    @Operation(summary = "운영사 1/N 분배 (processRegion)", description = "지역 풀 기부금을 수혜자들에게 균등 분배")
-    @PostMapping("/region/process")
-    public ResponseEntity<ProcessRegionResponse> processRegion(@RequestBody ProcessRegionRequest req) {
+    @Operation(summary = "지역 자금 수집·잠금 (collectRegionFunds) [1단계]",
+               description = "현재 잔고를 분배용으로 잠급합니다. 최소 목표액 미달 시 자동 이월 처리됩니다.")
+    @PostMapping("/region/collect")
+    public ResponseEntity<CollectRegionResponse> collectRegionFunds(@RequestBody CollectRegionRequest req) {
         try {
-            return ResponseEntity.ok(blockchainService.processRegion(req.getRegionId(), req.getBeneficiaries(), new BigInteger(req.getExpiresAt())));
+            return ResponseEntity.ok(blockchainService.collectRegionFunds(req.getRegionId()));
         } catch (Exception e) {
-            log.error("Process Region Error", e);
+            log.error("Collect Region Funds Error", e);
+            return ResponseEntity.internalServerError().build();
+        }
+    }
+
+    @Operation(summary = "수혜자 청크 분배 (distributeChunk) [2단계]",
+               description = "백엔드에서 계산된 1인당 금액으로 수혜자 청크에 토큰을 분배합니다. 반복 호출로 전체 수혜자 처리 가능.")
+    @PostMapping("/region/distribute/chunk")
+    public ResponseEntity<DistributeChunkResponse> distributeChunk(@RequestBody DistributeChunkRequest req) {
+        try {
+            return ResponseEntity.ok(blockchainService.distributeChunk(
+                    req.getRegionId(),
+                    req.getBeneficiaries(),
+                    new BigInteger(req.getAmountPerPerson())
+            ));
+        } catch (Exception e) {
+            log.error("Distribute Chunk Error", e);
+            return ResponseEntity.internalServerError().build();
+        }
+    }
+
+    @Operation(summary = "분배 완료 처리 (finalizeDistribution) [3단계]",
+               description = "모든 청크 분배 완료 후 짜투리 잔액을 이월 처리하고 분배를 종료합니다.")
+    @PostMapping("/region/distribute/finalize")
+    public ResponseEntity<ProcessRegionResponse> finalizeDistribution(@RequestBody FinalizeDistributionRequest req) {
+        try {
+            return ResponseEntity.ok(blockchainService.finalizeDistribution(req.getRegionId()));
+        } catch (Exception e) {
+            log.error("Finalize Distribution Error", e);
             return ResponseEntity.internalServerError().build();
         }
     }

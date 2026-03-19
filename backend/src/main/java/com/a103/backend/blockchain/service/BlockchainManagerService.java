@@ -139,6 +139,22 @@ public class BlockchainManagerService {
     // ==========================================
 
     /**
+     * [Write] refundDonorToken(address donor, uint256 amount) - 기부자 토큰 소각 (원화 환불 처리)
+     * 백엔드에서 오프체인 원화 환불 후 호출하여 온체인 토큰을 소각합니다.
+     */
+    public BlockchainTxResponse refundDonorToken(String donor, BigInteger amount) throws Exception {
+        log.info("기부자 토큰 환불 소각 - donor: {}, amount: {}", donor, amount);
+        Function function = new Function(
+                "refundDonorToken",
+                Arrays.asList(new Address(donor), new Uint256(amount)),
+                Collections.emptyList()
+        );
+        String txHash = sendAdminTransaction(platformAddress, function);
+        waitForReceipt(txHash);
+        return BlockchainTxResponse.success(txHash);
+    }
+
+    /**
      * [Write] buyDonationToken(address donor, uint256 amount) - 토큰 발급
      * DonationTokenPurchased 이벤트에서 donor, coinAmount, tokenAmount 파싱
      */
@@ -318,6 +334,25 @@ public class BlockchainManagerService {
     }
 
     /**
+     * [Write] confirmRegionDonationBatch(uint256[] donationIds) - 지역 기부 일괄 확정
+     * PENDING이 아닌 건은 컨트랙트에서 스킵됩니다.
+     */
+    public BlockchainTxResponse confirmRegionDonationBatch(List<Long> donationIds) throws Exception {
+        log.info("지역 기부 일괄 확정 - {} 건", donationIds.size());
+        List<Uint256> idList = donationIds.stream()
+                .map(id -> new Uint256(BigInteger.valueOf(id)))
+                .toList();
+        Function function = new Function(
+                "confirmRegionDonationBatch",
+                Collections.singletonList(new org.web3j.abi.datatypes.DynamicArray<>(Uint256.class, idList)),
+                Collections.emptyList()
+        );
+        String txHash = sendAdminTransaction(platformAddress, function);
+        waitForReceipt(txHash);
+        return BlockchainTxResponse.success(txHash);
+    }
+
+    /**
      * [Write] cancelSpend(uint256 spendId) - 결제 취소
      * 플랫폼 관리자 주소를 caller로 사용
      * SpendCancelled 이벤트에서 spendId, initiator 파싱
@@ -350,20 +385,92 @@ public class BlockchainManagerService {
     }
 
     /**
-     * [Write] processRegion(uint256 regionId, address[] beneficiaries, uint256 expiresAt) - 1/N 분배
-     * RegionDistributed 이벤트에서 분배 결과 파싱
+     * [Write] collectRegionFunds - 지역 자금 수집·잠금 (1단계)
+     * RegionFundsCollected(분배 진행 가능) 또는 RegionCarryOver(이월) 이벤트 파싱
      */
-    public ProcessRegionResponse processRegion(long regionId, List<String> beneficiaries, BigInteger expiresAt) throws Exception {
-        log.info("지역 모금액 분배 - regionId: {}, 수혜자 수: {}", regionId, beneficiaries.size());
+    public CollectRegionResponse collectRegionFunds(long regionId) throws Exception {
+        log.info("지역 자금 수집 - regionId: {}", regionId);
+        Function function = new Function(
+                "collectRegionFunds",
+                Collections.singletonList(new Uint256(BigInteger.valueOf(regionId))),
+                Collections.emptyList()
+        );
+        String txHash = sendAdminTransaction(platformAddress, function);
+        TransactionReceipt receipt = waitForReceipt(txHash);
 
+        // RegionFundsCollected(uint256 indexed regionId, uint256 lockedAmount)
+        Event collectedEvent = new Event("RegionFundsCollected", Arrays.asList(
+                new TypeReference<Uint256>(true) {},
+                new TypeReference<Uint256>() {}
+        ));
+        String collectedSig = EventEncoder.encode(collectedEvent);
+        for (Log logItem : receipt.getLogs()) {
+            if (logItem.getTopics().isEmpty() || !logItem.getTopics().get(0).equals(collectedSig)) continue;
+            long parsedRegionId = topicToLong(logItem.getTopics().get(1));
+            long lockedAmount = dataWord(logItem.getData(), 0).longValue();
+            return CollectRegionResponse.collected(txHash, parsedRegionId, lockedAmount);
+        }
+
+        // RegionCarryOver(uint256 indexed regionId, uint256 totalAmount) - 최소 목표액 미달 이월
+        Event carryOverEvent = new Event("RegionCarryOver", Arrays.asList(
+                new TypeReference<Uint256>(true) {},
+                new TypeReference<Uint256>() {}
+        ));
+        String carryOverSig = EventEncoder.encode(carryOverEvent);
+        for (Log logItem : receipt.getLogs()) {
+            if (logItem.getTopics().isEmpty() || !logItem.getTopics().get(0).equals(carryOverSig)) continue;
+            long parsedRegionId = topicToLong(logItem.getTopics().get(1));
+            long carryOverAmount = dataWord(logItem.getData(), 0).longValue();
+            return CollectRegionResponse.carriedOver(txHash, parsedRegionId, carryOverAmount);
+        }
+        return CollectRegionResponse.collected(txHash, regionId, 0L);
+    }
+
+    /**
+     * [Write] distributeChunk - 수혜자 청크 분배 (2단계, 반복 호출 가능)
+     * 백엔드에서 계산한 amountPerPerson을 전달. RegionChunkDistributed 이벤트 파싱
+     */
+    public DistributeChunkResponse distributeChunk(long regionId, List<String> beneficiaries,
+                                                   BigInteger amountPerPerson) throws Exception {
+        log.info("청크 분배 - regionId: {}, 수혜자 수: {}, amountPerPerson: {}", regionId, beneficiaries.size(), amountPerPerson);
         List<Address> addressList = beneficiaries.stream().map(Address::new).toList();
         Function function = new Function(
-                "processRegion",
+                "distributeChunk",
                 Arrays.asList(
                         new Uint256(BigInteger.valueOf(regionId)),
                         new org.web3j.abi.datatypes.DynamicArray<>(Address.class, addressList),
-                        new Uint256(expiresAt)
+                        new Uint256(amountPerPerson)
                 ),
+                Collections.emptyList()
+        );
+        String txHash = sendAdminTransaction(platformAddress, function);
+        TransactionReceipt receipt = waitForReceipt(txHash);
+
+        Event event = new Event("RegionChunkDistributed", Arrays.asList(
+                new TypeReference<Uint256>(true) {},
+                new TypeReference<Uint256>() {},
+                new TypeReference<Uint256>() {}
+        ));
+        String eventSig = EventEncoder.encode(event);
+        for (Log logItem : receipt.getLogs()) {
+            if (logItem.getTopics().isEmpty() || !logItem.getTopics().get(0).equals(eventSig)) continue;
+            long parsedRegionId = topicToLong(logItem.getTopics().get(1));
+            long count = dataWord(logItem.getData(), 0).longValue();
+            long parsedAmount = dataWord(logItem.getData(), 1).longValue();
+            return new DistributeChunkResponse(txHash, parsedRegionId, count, parsedAmount);
+        }
+        return new DistributeChunkResponse(txHash, regionId, (long) beneficiaries.size(), amountPerPerson.longValue());
+    }
+
+    /**
+     * [Write] finalizeDistribution - 분배 완료 처리 (3단계)
+     * 짜투리 잔액 이월 후 RegionDistributed 이벤트에서 최종 요약 파싱
+     */
+    public ProcessRegionResponse finalizeDistribution(long regionId) throws Exception {
+        log.info("분배 완료 처리 - regionId: {}", regionId);
+        Function function = new Function(
+                "finalizeDistribution",
+                Collections.singletonList(new Uint256(BigInteger.valueOf(regionId))),
                 Collections.emptyList()
         );
         String txHash = sendAdminTransaction(platformAddress, function);
@@ -376,7 +483,6 @@ public class BlockchainManagerService {
                 new TypeReference<Uint256>() {}
         ));
         String eventSig = EventEncoder.encode(event);
-
         for (Log logItem : receipt.getLogs()) {
             if (logItem.getTopics().isEmpty() || !logItem.getTopics().get(0).equals(eventSig)) continue;
             long parsedRegionId = topicToLong(logItem.getTopics().get(1));
@@ -509,19 +615,17 @@ public class BlockchainManagerService {
                 Arrays.asList(
                         TypeReference.create(Uint256.class),
                         TypeReference.create(Uint256.class),
-                        TypeReference.create(Uint256.class),
                         new TypeReference<org.web3j.abi.datatypes.Bool>() {}
                 )
         );
         List<Type<?>> result = callSmartContract(platformAddress, function);
-        if (result.isEmpty()) return new AllocationResponse(0L, 0L, 0L, 0L, false);
+        if (result.isEmpty()) return new AllocationResponse(0L, 0L, 0L, false);
 
         long totalAllocated = ((BigInteger) result.get(0).getValue()).longValue();
         long spent = ((BigInteger) result.get(1).getValue()).longValue();
-        long expiresAt = ((BigInteger) result.get(2).getValue()).longValue();
-        boolean exists = (Boolean) result.get(3).getValue();
+        boolean exists = (Boolean) result.get(2).getValue();
         long available = totalAllocated - spent;
-        return new AllocationResponse(totalAllocated, spent, available, expiresAt, exists);
+        return new AllocationResponse(totalAllocated, spent, available, exists);
     }
 
     /**
