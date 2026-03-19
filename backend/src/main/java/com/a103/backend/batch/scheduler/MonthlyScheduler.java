@@ -18,9 +18,9 @@ import java.time.format.DateTimeFormatter;
 @Component
 @EnableScheduling
 @RequiredArgsConstructor
-public class MonthlySettlementScheduler {
+public class MonthlyScheduler {
     private final JobLauncher jobLauncher;
-    private final Job monthlySettlementJob;
+    private final Job monthlyJob;
 
     @Scheduled(cron = "0 10 0 1 * ?")
     public void run() throws Exception {
@@ -33,6 +33,6 @@ public class MonthlySettlementScheduler {
                 .toJobParameters();
 
         log.info("월말 정산 배치 시작 - period: {}", period);
-        jobLauncher.run(monthlySettlementJob, params);
+        jobLauncher.run(monthlyJob, params);
     }
 }

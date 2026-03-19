@@ -19,7 +19,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 @Configuration
 @RequiredArgsConstructor
-public class MonthlySettlementJobConfig {
+public class MonthlyJobConfig {
     private final JobRepository jobRepository;
     private final PlatformTransactionManager transactionManager;
     private final SettlementReader settlementReader;
@@ -27,8 +27,8 @@ public class MonthlySettlementJobConfig {
     private final SettlementWriter settlementWriter;
 
     @Bean
-    public Job monthlySettlementJob() {
-        return new JobBuilder("monthlySettlementJob", jobRepository)
+    public Job monthlyJob() {
+        return new JobBuilder("monthlyJob", jobRepository)
                 .start(settlementStep(null))
                 .build();
     }
