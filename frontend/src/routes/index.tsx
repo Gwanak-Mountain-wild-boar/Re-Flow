@@ -6,6 +6,7 @@ import { ROUTES } from '@/constants/routes';
 
 import LandingPage from '@/pages/landing';
 import LoginPage from '@/pages/login';
+import BlockchainVerifyPage from '@/pages/blockchain/verify';
 import SignupRolePage from '@/pages/signup/role-select';
 import SignupDonorPage from '@/pages/signup/donor';
 import SignupBeneficiaryPage from '@/pages/signup/beneficiary';
@@ -34,6 +35,7 @@ export default function AppRouter() {
       <Routes>
         <Route path={ROUTES.LANDING} element={<LandingPage />} />
         <Route path={ROUTES.LOGIN} element={<LoginPage />} />
+        <Route path={ROUTES.BLOCKCHAIN_VERIFY} element={<BlockchainVerifyPage />} />
         <Route path={ROUTES.SIGNUP_ROLE} element={<SignupRolePage />} />
         <Route path={ROUTES.SIGNUP_DONOR} element={<SignupDonorPage />} />
         <Route path={ROUTES.SIGNUP_BENEFICIARY} element={<SignupBeneficiaryPage />} />
