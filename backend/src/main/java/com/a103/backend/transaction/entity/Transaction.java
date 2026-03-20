@@ -5,6 +5,8 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
@@ -31,6 +33,7 @@ public class Transaction {
     private Integer receiverId;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM) // PostgreSQL enum 타입 매핑
     @Column(name = "transaction_type", nullable = false)
     private TransactionType transactionType;
 
@@ -54,7 +57,6 @@ public class Transaction {
         CHARGE, // 발급 (생성->기부자)
         REFUND, // 환전 (기부자->소각)
         DONATION, // 기부 (기부자->지역)
-        DONATION_CANCELLATION, // 기부취소 (지역->기부자)
         PAYMENT, // 결제 (수혜자->가게)
         DISTRIBUTION, // 분배 (지역->수혜자)
         CARRYOVER, // 이월 (지역->지역)
