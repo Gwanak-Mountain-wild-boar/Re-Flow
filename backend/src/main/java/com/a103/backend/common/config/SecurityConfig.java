@@ -24,7 +24,8 @@ public class SecurityConfig {
                                 "/v3/api-docs/**",
                                 "/swagger-resources/**",
                                 "/webjars/**",
-                            "/auth/**"
+                            "/auth/**",
+                            "/blockchain/**"
                         ).permitAll()
                         .requestMatchers("/v1/internal/**").permitAll()
                         .anyRequest().permitAll()
