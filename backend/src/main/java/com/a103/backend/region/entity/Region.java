@@ -23,11 +23,11 @@ public class Region {
     @JoinColumn(name = "region_id")
     private Account account;
 
-    @Column(name = "province", nullable = false, length = 20)
-    private String province;
+    @Column(name = "sido", nullable = false, length = 20)
+    private String sido;
 
-    @Column(name = "city_county_gu", nullable = false, length = 20)
-    private String cityCountyGu;
+    @Column(name = "sigungu", nullable = false, length = 20)
+    private String sigungu;
 
     @Column(name = "beneficiary_count", nullable = false)
     private Integer beneficiaryCount;
