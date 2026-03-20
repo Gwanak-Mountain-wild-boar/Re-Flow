@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Lock, Mail } from 'lucide-react';
 import Button from '@/components/button/button';
 import Header from '@/components/header';
 import Input from '@/components/input';
