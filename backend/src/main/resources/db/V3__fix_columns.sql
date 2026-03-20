@@ -26,7 +26,6 @@ CREATE TYPE transaction_type AS ENUM (
     'ISSUANCE',
     'EXCHANGE',
     'DONATION',
-    'DONATION_CANCELLATION',
     'PAYMENT',
     'DISTRIBUTION',
     'CARRYOVER',
@@ -142,3 +141,6 @@ CREATE TABLE fds_log (
         FOREIGN KEY (transaction_id)
             REFERENCES transactions(transaction_id)
 );
+
+ALTER TABLE users
+    ADD COLUMN bank_account VARCHAR(30);
