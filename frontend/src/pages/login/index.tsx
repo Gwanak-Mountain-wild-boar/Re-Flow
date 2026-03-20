@@ -1,14 +1,104 @@
 import { useState } from 'react';
+import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
+import { login } from '@/api/auth';
 import Button from '@/components/button/button';
 import Header from '@/components/header';
 import Input from '@/components/input';
 import { ROUTES } from '@/constants/routes';
+import { useAuthStore } from '@/stores/auth-store';
+import type { DecodedTokenPayload, LoginErrorResponse } from '@/types/auth';
+import type { UserRole } from '@/types/user';
+
+const ROLE_HOME_ROUTES: Record<UserRole, string> = {
+  DONOR: ROUTES.DONOR_HOME,
+  BENEFICIARY: ROUTES.BENEFICIARY_HOME,
+  STORE: ROUTES.STORE_HOME,
+  ADMIN: ROUTES.ADMIN_SETTLEMENTS,
+};
+
+const decodeTokenRole = (accessToken: string): UserRole | null => {
+  const [, payload] = accessToken.split('.');
+
+  if (!payload) {
+    return null;
+  }
+
+  try {
+    const normalizedPayload = payload.replace(/-/g, '+').replace(/_/g, '/');
+    const paddedPayload = normalizedPayload.padEnd(Math.ceil(normalizedPayload.length / 4) * 4, '=');
+    const decodedPayload = atob(paddedPayload);
+    const parsedPayload = JSON.parse(decodedPayload) as DecodedTokenPayload;
+    const role = parsedPayload.role ?? parsedPayload.userRole ?? parsedPayload.auth;
+
+    if (role === 'DONOR' || role === 'BENEFICIARY' || role === 'STORE' || role === 'ADMIN') {
+      return role;
+    }
+  } catch {
+    return null;
+  }
+
+  return null;
+};
+
+const getLoginErrorMessage = (error: unknown) => {
+  if (!axios.isAxiosError<LoginErrorResponse>(error)) {
+    return '로그인 중 오류가 발생했습니다.';
+  }
+
+  if (error.response?.data.message) {
+    return error.response.data.message;
+  }
+
+  if (error.code === 'ERR_NETWORK') {
+    return '백엔드 서버에 연결할 수 없습니다. 서버 실행 상태와 API 주소를 확인해주세요.';
+  }
+
+  return '로그인 중 오류가 발생했습니다.';
+};
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const setAuth = useAuthStore((state) => state.setAuth);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    const trimmedEmail = email.trim();
+
+    if (!trimmedEmail || !password) {
+      setErrorMessage('이메일과 비밀번호를 모두 입력해주세요.');
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      setErrorMessage('');
+
+      const response = await login({
+        email: trimmedEmail,
+        password,
+      });
+
+      const accessToken = response.result.accessToken;
+      const role = response.result.role ?? decodeTokenRole(accessToken);
+
+      setAuth({
+        accessToken,
+        role,
+      });
+
+      navigate(role ? ROLE_HOME_ROUTES[role] : ROUTES.LANDING, { replace: true });
+    } catch (error) {
+      setErrorMessage(getLoginErrorMessage(error));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   return (
     <div className="page">
@@ -19,7 +109,7 @@ export default function LoginPage() {
           <div className="mb-16 flex flex-col items-center gap-3">
             <div className="flex items-center gap-2" style={{ color: 'var(--primary-strong)' }}>
               <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#1f4fa3] bg-[#0d1a33] text-xl font-bold">
-                ∞
+                R
               </div>
               <div className="flex flex-col">
                 <span
@@ -36,13 +126,13 @@ export default function LoginPage() {
                     fontWeight: 'var(--weight-medium)',
                   }}
                 >
-                  지갑과 함께하는 투명한 순환
+                  기부와 사용 흐름을 투명하게 연결하는 플랫폼
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="flex flex-1 flex-col">
+          <form className="flex flex-1 flex-col" onSubmit={handleSubmit}>
             <div className="space-y-7">
               <div>
                 <div
@@ -58,10 +148,11 @@ export default function LoginPage() {
                 <div className="relative">
                   <Input
                     type="email"
+                    name="email"
+                    autoComplete="email"
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
-                    placeholder="이메일을 입력하세요"
-                    className={email ? '' : 'pl-20'}
+                    placeholder="이메일을 입력해주세요"
                   />
                 </div>
               </div>
@@ -80,18 +171,20 @@ export default function LoginPage() {
                 <div className="relative">
                   <Input
                     type="password"
+                    name="password"
+                    autoComplete="current-password"
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
-                    placeholder="비밀번호를 입력하세요"
-                    className={password ? '' : 'pl-20'}
+                    placeholder="비밀번호를 입력해주세요"
+                    errorMessage={errorMessage || undefined}
                   />
                 </div>
               </div>
             </div>
 
             <div className="mt-10">
-              <Button type="button" size="lg" fullWidth>
-                로그인
+              <Button type="submit" size="lg" fullWidth disabled={isSubmitting}>
+                {isSubmitting ? '로그인 중...' : '로그인'}
               </Button>
             </div>
 
@@ -102,7 +195,7 @@ export default function LoginPage() {
                   color: '#d1d6e6',
                 }}
               >
-                계정이 없으신가요?{' '}
+                아직 계정이 없으신가요?{' '}
               </span>
               <button
                 type="button"
@@ -116,7 +209,7 @@ export default function LoginPage() {
                 회원가입
               </button>
             </div>
-          </div>
+          </form>
         </main>
       </div>
     </div>

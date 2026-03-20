@@ -6,7 +6,7 @@ interface AuthState {
   isLogin: boolean;
   role: UserRole | null;
 
-  setAuth: (payload: { accessToken: string; role: UserRole }) => void;
+  setAuth: (payload: { accessToken: string; role?: UserRole | null }) => void;
   clearAuth: () => void;
 }
 
@@ -15,7 +15,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   isLogin: false,
   role: null,
 
-  setAuth: ({ accessToken, role }) =>
+  setAuth: ({ accessToken, role = null }) =>
     set({
       accessToken,
       isLogin: true,
