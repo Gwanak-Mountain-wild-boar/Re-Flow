@@ -5,9 +5,25 @@ export interface LoginRequest {
   password: string;
 }
 
+export interface AuthResponse<T> {
+  isSuccess: boolean;
+  message: string;
+  result: T;
+}
+
 export interface LoginResponse {
   accessToken: string;
-  userId: number;
-  role: UserRole;
-  name: string;
+  role?: UserRole;
+}
+
+export interface LoginErrorResponse {
+  status: number;
+  message: string;
+  errorCode: string;
+}
+
+export interface DecodedTokenPayload {
+  role?: UserRole;
+  userRole?: UserRole;
+  auth?: UserRole;
 }
