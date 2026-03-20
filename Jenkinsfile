@@ -14,7 +14,7 @@ pipeline {
 
         // Frontend
         VITE_WEB3_RPC_URL = credentials('VITE_WEB3_RPC_URL')
-        VITE_WEB3_RPC_URL = credentials('VITE_WEB3_RPC_URL')
+        VITE_API_BASE_URL = credentials('VITE_API_BASE_URL')
 
         // Database
         POSTGRES_USER = credentials('POSTGRES_USER')
