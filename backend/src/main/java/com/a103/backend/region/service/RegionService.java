@@ -22,7 +22,7 @@ public class RegionService {
             throw AuthException.invalidAddress();
         }
 
-        Region region = regionRepository.findByProvinceAndCityCountyGu(parts[0], parts[1])
+        Region region = regionRepository.findBySidoAndSigungu(parts[0], parts[1])
                 .orElseThrow(AuthException::invalidAddress);
 
         return new RegionCodeResponse(region.getRegionId());
