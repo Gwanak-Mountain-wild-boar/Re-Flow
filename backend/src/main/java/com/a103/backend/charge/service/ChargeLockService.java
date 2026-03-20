@@ -1,4 +1,4 @@
-package com.a103.backend.issuance.service;
+package com.a103.backend.charge.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -16,7 +16,7 @@ import java.util.UUID;
  */
 @Service
 @RequiredArgsConstructor
-public class IssuanceLockService {
+public class ChargeLockService {
 
     /**
      * 발급 락 유지 시간.
