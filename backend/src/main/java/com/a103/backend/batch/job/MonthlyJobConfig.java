@@ -1,9 +1,13 @@
 package com.a103.backend.batch.job;
 
 import com.a103.backend.batch.dto.PaymentSummary;
+import com.a103.backend.batch.step.processor.DistributionProcessor;
 import com.a103.backend.batch.step.processor.SettlementProcessor;
+import com.a103.backend.batch.step.reader.DistributionReader;
 import com.a103.backend.batch.step.reader.SettlementReader;
+import com.a103.backend.batch.step.writer.DistributionWriter;
 import com.a103.backend.batch.step.writer.SettlementWriter;
+import com.a103.backend.region.entity.Region;
 import com.a103.backend.transaction.entity.Transaction;
 import lombok.RequiredArgsConstructor;
 import org.springframework.batch.core.Job;
@@ -25,11 +29,25 @@ public class MonthlyJobConfig {
     private final SettlementReader settlementReader;
     private final SettlementProcessor settlementProcessor;
     private final SettlementWriter settlementWriter;
+    private final DistributionReader distributionReader;
+    private final DistributionProcessor distributionProcessor;
+    private final DistributionWriter distributionWriter;
 
     @Bean
     public Job monthlyJob() {
         return new JobBuilder("monthlyJob", jobRepository)
-                .start(settlementStep(null))
+                .start(distributionStep())
+                .next(settlementStep(null))
+                .build();
+    }
+
+    @Bean
+    public Step distributionStep() {
+        return new StepBuilder("distributionStep", jobRepository)
+                .<Region, Transaction>chunk(10, transactionManager)
+                .reader(distributionReader.reader())
+                .processor(distributionProcessor)
+                .writer(distributionWriter)
                 .build();
     }
 
