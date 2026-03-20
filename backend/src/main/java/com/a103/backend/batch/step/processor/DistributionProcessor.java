@@ -2,6 +2,7 @@ package com.a103.backend.batch.step.processor;
 
 import com.a103.backend.batch.dto.DistributionResult;
 import com.a103.backend.blockchain.dto.response.CollectRegionResponse;
+import com.a103.backend.blockchain.dto.response.ProcessRegionResponse;
 import com.a103.backend.blockchain.service.BlockchainManagerService;
 import com.a103.backend.region.entity.Region;
 import com.a103.backend.transaction.entity.Transaction;
@@ -69,7 +70,8 @@ public class DistributionProcessor implements ItemProcessor<Region, Distribution
             );
         }
 
-        blockchainManagerService.finalizeDistribution(region.getRegionId());
+        ProcessRegionResponse finalizeResponse = blockchainManagerService
+                .finalizeDistribution(region.getRegionId());
 
         String period = YearMonth.now().minusMonths(1)
                 .format(DateTimeFormatter.ofPattern("yyyyMM"));
@@ -86,7 +88,23 @@ public class DistributionProcessor implements ItemProcessor<Region, Distribution
                         .period(period)
                         .idempotencyKey(UUID.randomUUID().toString())
                         .build())
-                .toList();
+                .collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
+
+        // leftoverAmount가 있으면 이월 트랜잭션 추가
+        if (finalizeResponse.getEvents() != null
+                && finalizeResponse.getEvents().getRegionDistributed() != null) {
+            long leftoverAmount = finalizeResponse.getEvents().getRegionDistributed().getLeftoverAmount();
+            if (leftoverAmount > 0) {
+                transactions.add(Transaction.builder()
+                        .senderId(region.getRegionId())
+                        .receiverId(region.getRegionId())
+                        .transactionType(Transaction.TransactionType.CARRYOVER)
+                        .tokenAmount(BigDecimal.valueOf(leftoverAmount))
+                        .period(period)
+                        .idempotencyKey(UUID.randomUUID().toString())
+                        .build());
+            }
+        }
 
         return new DistributionResult(transactions);
     }
