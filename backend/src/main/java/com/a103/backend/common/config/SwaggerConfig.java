@@ -4,6 +4,7 @@ import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.servers.Server;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -12,12 +13,20 @@ import java.util.List;
 @Configuration
 public class SwaggerConfig {
 
+    @Value("${swagger.server-url:}")
+    private String swaggerServerUrl;
+
     @Bean
     public OpenAPI openAPI() {
-        return new OpenAPI()
+        OpenAPI openAPI = new OpenAPI()
                 .components(new Components())
-                .servers(List.of(new Server().url("/api")))
                 .info(apiInfo());
+
+        if (!swaggerServerUrl.isBlank()) {
+            openAPI.servers(List.of(new Server().url(swaggerServerUrl)));
+        }
+
+        return openAPI;
     }
 
     private Info apiInfo() {
