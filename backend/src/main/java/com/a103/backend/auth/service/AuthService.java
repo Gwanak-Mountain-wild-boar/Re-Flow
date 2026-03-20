@@ -41,7 +41,7 @@ public class AuthService {
         }
 
         String accessToken = jwtTokenProvider.generateAccessToken(user);
-        return new LoginResponse(accessToken);
+        return new LoginResponse(accessToken, user.getUserId(), user.getName(), user.getRoleType());
     }
 
     @Transactional(readOnly = true)
@@ -77,7 +77,12 @@ public class AuthService {
                 null
         );
 
-        return new LoginResponse(jwtTokenProvider.generateAccessToken(user));
+        return new LoginResponse(
+                jwtTokenProvider.generateAccessToken(user),
+                user.getUserId(),
+                user.getName(),
+                user.getRoleType()
+        );
     }
 
     @Transactional
@@ -101,7 +106,12 @@ public class AuthService {
                 null
         );
 
-        return new LoginResponse(jwtTokenProvider.generateAccessToken(user));
+        return new LoginResponse(
+                jwtTokenProvider.generateAccessToken(user),
+                user.getUserId(),
+                user.getName(),
+                user.getRoleType()
+        );
     }
 
     @Transactional
@@ -138,7 +148,12 @@ public class AuthService {
                 region.getRegionId()
         );
 
-        return new LoginResponse(jwtTokenProvider.generateAccessToken(user));
+        return new LoginResponse(
+                jwtTokenProvider.generateAccessToken(user),
+                user.getUserId(),
+                user.getName(),
+                user.getRoleType()
+        );
     }
 
     private User createUser(
