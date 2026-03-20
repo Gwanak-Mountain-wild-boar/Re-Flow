@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Search } from 'lucide-react';
+import { MapPinned, Search } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import Button from '@/components/button/button';
 import Header from '@/components/header';
 import {
   SignupFileField,
   SignupFormCard,
+  SignupInfoBanner,
   SignupPageShell,
   SignupSectionTitle,
   SignupSelectField,
@@ -141,6 +142,10 @@ export default function SignupStorePage() {
         <Header title="소상공인 회원가입" onBack={() => navigate(-1)} />
 
         <SignupPageShell>
+          <SignupSectionTitle
+            title="가맹점 정보를 등록해주세요"
+            description="주소 검색으로 도로명 주소를 선택하고, 이후 단계에서 지역 코드로 변환해 전송하는 흐름입니다"
+          />
 
           <form className="space-y-6" onSubmit={(event) => event.preventDefault()}>
             <SignupFormCard>
@@ -178,6 +183,11 @@ export default function SignupStorePage() {
                 </label>
                 <div className="flex gap-3">
                   <div className="relative flex-1">
+                    <MapPinned
+                      size={18}
+                      className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2"
+                      style={{ color: '#8e95b2' }}
+                    />
                     <input
                       value={address}
                       onChange={(event) => setAddress(event.target.value)}
@@ -229,6 +239,10 @@ export default function SignupStorePage() {
                 onChange={(file) => setDocumentName(file?.name ?? '')}
               />
             </SignupFormCard>
+
+            <SignupInfoBanner>
+              주소 검색 버튼으로 선택한 도로명 주소와 우편번호를 채우고, 실제 API 연결 시에는 이 주소를 기준으로 지역 코드를 계산해서 보내면 됩니다.
+            </SignupInfoBanner>
 
             <Button type="submit" size="lg" fullWidth>
               가입하기
