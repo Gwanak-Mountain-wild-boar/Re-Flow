@@ -1,4 +1,4 @@
-package com.a103.backend.issuance.service;
+package com.a103.backend.charge.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -14,7 +14,7 @@ import java.time.Duration;
  */
 @Service
 @RequiredArgsConstructor
-public class IssuanceIdempotencyService {
+public class ChargeIdempotencyService {
 
     /**
      * 처리 중 상태 TTL.

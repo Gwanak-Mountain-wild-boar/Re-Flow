@@ -1,12 +1,12 @@
-package com.a103.backend.issuance.service;
+package com.a103.backend.charge.service;
 
 import com.a103.backend.account.entity.Account;
 import com.a103.backend.account.repository.AccountRepository;
 import com.a103.backend.blockchain.dto.response.MintTokenResponse;
 import com.a103.backend.blockchain.service.BlockchainManagerService;
 import com.a103.backend.common.exception.BusinessException;
-import com.a103.backend.issuance.dto.request.IssuanceRequest;
-import com.a103.backend.issuance.dto.response.IssuanceResponse;
+import com.a103.backend.charge.dto.request.ChargeRequest;
+import com.a103.backend.charge.dto.response.ChargeResponse;
 import com.a103.backend.transaction.entity.Transaction;
 import com.a103.backend.transaction.repository.TransactionRepository;
 import com.a103.backend.user.entity.User;
@@ -27,21 +27,21 @@ import java.time.LocalDateTime;
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class IssuanceService {
+public class ChargeService {
 
     private final UserRepository userRepository;
     private final AccountRepository accountRepository;
     private final TransactionRepository transactionRepository;
     private final BlockchainManagerService blockchainManagerService;
-    private final IssuanceLockService issuanceLockService;
-    private final IssuanceIdempotencyService issuanceIdempotencyService;
+    private final ChargeLockService issuanceLockService;
+    private final ChargeIdempotencyService issuanceIdempotencyService;
 
     /**
      * 기부자의 현금 -> 토큰 발급 요청을 처리한다.
      */
-    public IssuanceResponse issueDonationToken(
+    public ChargeResponse issueDonationToken(
             Authentication authentication,
-            IssuanceRequest request,
+            ChargeRequest request,
             String idempotencyKey
     ) throws Exception {
 
@@ -110,7 +110,7 @@ public class IssuanceService {
 
             issuanceIdempotencyService.markCompleted(idempotencyKey);
 
-            return IssuanceResponse.builder()
+            return ChargeResponse.builder()
                     .transactionId(savedTransaction.getTransactionId())
                     .transactionType(savedTransaction.getTransactionType().name())
                     .fromOwnerId(savedTransaction.getSenderId())
@@ -137,7 +137,7 @@ public class IssuanceService {
         return 1001; // 테스트용 임시
     }
 
-    private void validateRequest(IssuanceRequest request) {
+    private void validateRequest(ChargeRequest request) {
         if (request.getAccountId() == null) {
             throw new BusinessException(
                     "INVALID_REQUEST",
@@ -218,7 +218,7 @@ public class IssuanceService {
             Transaction transaction = Transaction.builder()
                     .senderId(null)
                     .receiverId(receiverUserId)
-                    .transactionType(Transaction.TransactionType.ISSUANCE)
+                    .transactionType(Transaction.TransactionType.CHARGE)
                     .tokenAmount(amount)
                     .period(period)
                     .onchainTxHash(txHash)

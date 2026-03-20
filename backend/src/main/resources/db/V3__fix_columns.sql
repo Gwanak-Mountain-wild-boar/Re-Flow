@@ -23,8 +23,8 @@ CREATE TYPE fds_status AS ENUM (
 );
 
 CREATE TYPE transaction_type AS ENUM (
-    'ISSUANCE',
-    'EXCHANGE',
+    'CHARGE',
+    'REFUND',
     'DONATION',
     'PAYMENT',
     'DISTRIBUTION',

@@ -1,4 +1,4 @@
-package com.a103.backend.issuance.dto.response;
+package com.a103.backend.charge.dto.response;
 
 import lombok.Builder;
 import lombok.Getter;
@@ -7,7 +7,7 @@ import java.math.BigDecimal;
 
 @Getter
 @Builder
-public class IssuanceResponse {
+public class ChargeResponse {
 
     private Integer transactionId;
     private String transactionType;
