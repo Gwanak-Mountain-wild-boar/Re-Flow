@@ -34,8 +34,19 @@ public class DistributionProcessor implements ItemProcessor<Region, Distribution
                 .collectRegionFunds(region.getRegionId());
 
         if ("CARRIED_OVER".equals(collectResponse.getStatus())) {
-            log.info("지역 이월 처리 - regionId: {}", region.getRegionId());
-            return null;
+            String period = YearMonth.now().minusMonths(1)
+                    .format(DateTimeFormatter.ofPattern("yyyyMM"));
+
+            Transaction carryoverTx = Transaction.builder()
+                    .senderId(region.getRegionId())
+                    .receiverId(region.getRegionId())
+                    .transactionType(Transaction.TransactionType.CARRYOVER)
+                    .tokenAmount(BigDecimal.valueOf(collectResponse.getAmount()))
+                    .period(period)
+                    .idempotencyKey(UUID.randomUUID().toString())
+                    .build();
+
+            return new DistributionResult(List.of(carryoverTx));
         }
 
         long lockedAmount = collectResponse.getAmount();
