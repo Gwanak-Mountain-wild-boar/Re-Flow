@@ -8,7 +8,51 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
-public interface TransactionRepository extends JpaRepository<Transaction, Long> {
+public interface TransactionRepository extends JpaRepository<Transaction, Integer> {
+
+    boolean existsByIdempotencyKey(String idempotencyKey);
+
+    @Query("""
+        select coalesce(sum(t.tokenAmount), 0)
+        from Transaction t
+        where t.receiverId = :receiverId
+          and (:period is null or t.period = :period)
+          and t.transactionType = :transactionType
+    """)
+    Long sumAmountByReceiverIdAndPeriodAndType(
+            @Param("receiverId") Integer receiverId,
+            @Param("period") String period,
+            @Param("transactionType") Transaction.TransactionType transactionType
+    );
+
+    @Query("""
+        select coalesce(sum(t.tokenAmount), 0)
+        from Transaction t
+        where t.senderId = :senderId
+          and (:period is null or t.period = :period)
+          and t.transactionType = :transactionType
+    """)
+    Long sumAmountBySenderIdAndPeriodAndType(
+            @Param("senderId") Integer senderId,
+            @Param("period") String period,
+            @Param("transactionType") Transaction.TransactionType transactionType
+    );
+
+    @Query("""
+        select coalesce(sum(t.tokenAmount), 0)
+        from Transaction t
+        where t.transactionType = :transactionType
+          and t.senderId = :senderId
+          and t.receiverId = :receiverId
+          and t.period = :period
+    """)
+    Long sumPaymentAmountBySenderIdAndReceiverIdAndPeriod(
+            @Param("senderId") Integer senderId,
+            @Param("receiverId") Integer receiverId,
+            @Param("period") String period,
+            @Param("transactionType") Transaction.TransactionType transactionType
+    );
+
     @Query("""
             SELECT new com.a103.backend.batch.dto.PaymentSummary(
                 t.receiverId,
