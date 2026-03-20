@@ -1,8 +1,8 @@
 import api from '@/api/axios';
-import type { AuthResponse, LoginRequest, LoginResponse } from '@/types/auth';
+import type { AuthResponse, LoginRequest, LoginResponse, SignupDonorRequest, SignupResponse } from '@/types/auth';
 
-export const signupDonor = async (payload: FormData | object) => {
-  const response = await api.post('/auth/donor', payload);
+export const signupDonor = async (payload: SignupDonorRequest) => {
+  const response = await api.post<AuthResponse<SignupResponse>>('/auth/donor', payload);
   return response.data;
 };
 
