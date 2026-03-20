@@ -16,6 +16,18 @@ export interface LoginResponse {
   role?: UserRole;
 }
 
+export interface SignupDonorRequest {
+  email: string;
+  password: string;
+  name: string;
+  account: string;
+  pin: string;
+}
+
+export interface SignupResponse {
+  accessToken: string;
+}
+
 export interface LoginErrorResponse {
   status: number;
   message: string;
