@@ -8,7 +8,7 @@ import type {
 } from '@/types/blockchain';
 
 const blockchainBaseUrl = (() => {
-	const rawUrl = (import.meta.env.VITE_BLOCKCHAIN_URL as string | undefined)?.trim();
+	const rawUrl = (import.meta.env.VITE_WEB3_RPC_URL as string | undefined)?.trim();
 
 	if (!rawUrl) {
 		return '';
@@ -31,7 +31,7 @@ const toNumber = (hexValue?: string) => {
 
 export const verifyTransaction = async (payload: VerifyTransactionRequest) => {
 	if (!blockchainBaseUrl) {
-		throw new Error('VITE_BLOCKCHAIN_URL이 설정되어 있지 않습니다.');
+		throw new Error('VITE_WEB3_RPC_URL이 설정되어 있지 않습니다.');
 	}
 
 	const txHash = payload.txHash.trim();
