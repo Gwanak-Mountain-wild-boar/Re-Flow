@@ -24,9 +24,9 @@ public class SecurityConfig {
                                 "/v3/api-docs/**",
                                 "/swagger-resources/**",
                                 "/webjars/**",
-                                "/api/auth/**"
+                            "/auth/**"
                         ).permitAll()
-                        .requestMatchers("/api/v1/internal/**").permitAll()
+                        .requestMatchers("/v1/internal/**").permitAll()
                         .anyRequest().permitAll()
                 )
                 .httpBasic(Customizer.withDefaults());

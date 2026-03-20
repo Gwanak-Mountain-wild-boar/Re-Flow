@@ -39,10 +39,10 @@ services:
       - "traefik.http.middlewares.backend-strip.stripprefix.prefixes=/api"
       - "traefik.http.routers.backend.middlewares=backend-strip"
       - "traefik.http.services.backend.loadbalancer.server.port=8080"
-      - "traefik.http.routers.backend-webjars.rule=Host(`${DOMAIN_NAME}`) && PathPrefix(`/webjars`)"
-      - "traefik.http.routers.backend-webjars.entrypoints=websecure"
-      - "traefik.http.routers.backend-webjars.tls=true"
-      - "traefik.http.routers.backend-webjars.service=backend"
+      - "traefik.http.routers.backend-swagger.rule=Host(`${DOMAIN_NAME}`) && (PathPrefix(`/swagger-ui`) || Path(`/swagger-ui.html`) || PathPrefix(`/v3/api-docs`) || PathPrefix(`/swagger-resources`) || PathPrefix(`/webjars`))"
+      - "traefik.http.routers.backend-swagger.entrypoints=websecure"
+      - "traefik.http.routers.backend-swagger.tls=true"
+      - "traefik.http.routers.backend-swagger.service=backend"
     logging: *default-logging
 
   # 2. FDS (AI - FastAPI) -> 경로: /ai
