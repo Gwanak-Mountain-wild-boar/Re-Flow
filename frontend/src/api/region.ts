@@ -1,5 +1,5 @@
 import api from '@/api/axios';
-import type { BaseResponse, ListResponse } from '@/types/api';
+import type { ListResponse } from '@/types/api';
 import type { RegionDonationSummary, RegionStore } from '@/types/region';
 
 export const getRegionSummary = async (period: string) => {
