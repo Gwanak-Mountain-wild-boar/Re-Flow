@@ -1,5 +1,6 @@
 package com.a103.backend.batch.job;
 
+import com.a103.backend.batch.dto.DistributionResult;
 import com.a103.backend.batch.dto.PaymentSummary;
 import com.a103.backend.batch.step.processor.DistributionProcessor;
 import com.a103.backend.batch.step.processor.SettlementProcessor;
@@ -44,7 +45,7 @@ public class MonthlyJobConfig {
     @Bean
     public Step distributionStep() {
         return new StepBuilder("distributionStep", jobRepository)
-                .<Region, Transaction>chunk(10, transactionManager)
+                .<Region, DistributionResult>chunk(10, transactionManager)
                 .reader(distributionReader.reader())
                 .processor(distributionProcessor)
                 .writer(distributionWriter)

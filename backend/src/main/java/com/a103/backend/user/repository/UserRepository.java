@@ -18,4 +18,12 @@ public interface UserRepository extends JpaRepository<User, Integer> {
       AND u.regionCode = :regionId
     """)
     List<String> findBeneficiaryWalletAddressesByRegionId(@Param("regionId") Integer regionId);
+
+    @Query("""
+    SELECT u.userId
+    FROM User u
+    WHERE u.roleType = com.a103.backend.user.entity.User.RoleType.BENEFICIARY
+      AND u.regionCode = :regionId
+    """)
+    List<Integer> findBeneficiaryIdsByRegionId(@Param("regionId") Integer regionId);
 }
