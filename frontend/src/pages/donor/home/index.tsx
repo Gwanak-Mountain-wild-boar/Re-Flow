@@ -10,6 +10,8 @@ import Section from '@/components/section';
 import Button from '@/components/button/button';
 import Card from '@/components/card';
 import StatCard from '@/components/stat-card';
+import { logout } from '@/api/auth';
+import { useAuthStore } from '@/stores/auth-store';
 import type { DonationStatus } from '@/types/donor';
 import { MOCK_DONATIONS, MOCK_DONOR_STATS } from '@/constants/mockData';
 import { DonateModal } from './components/donate-modal';
@@ -36,6 +38,7 @@ function StatusTag({ status }: { status: DonationStatus }) {
 export default function DonorHomePage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const clearAuth = useAuthStore((state) => state.clearAuth);
 
   // 추후 API 연동 시 isLoading / isError 상태를 서버 상태로 교체한다
   const [isLoading] = useState(false);
@@ -54,7 +57,16 @@ export default function DonorHomePage() {
   const stats = MOCK_DONOR_STATS;
   const donations = MOCK_DONATIONS;
 
-  const handleLogout = () => navigate('/login');
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch {
+      // Even if the server call fails, clear local auth so the user can leave safely.
+    } finally {
+      clearAuth();
+      navigate('/login', { replace: true });
+    }
+  };
 
   // -------------------------------------------------------------------------
   // 에러 상태
