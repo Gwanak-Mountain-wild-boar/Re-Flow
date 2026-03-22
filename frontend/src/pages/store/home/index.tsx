@@ -9,11 +9,14 @@ import StatCard from '@/components/stat-card';
 import Section from '@/components/section';
 import Button from '@/components/button/button';
 import { MOCK_MERCHANT_STATS, MOCK_RECENT_PAYMENTS } from '@/constants/mockData';
+import { logout } from '@/api/auth';
+import { useAuthStore } from '@/stores/auth-store';
 // ---------------------------------------------------------------------------
 // MerchantHomePage
 // ---------------------------------------------------------------------------
 export default function MerchantHomePage() {
   const navigate = useNavigate();
+  const clearAuth = useAuthStore((state) => state.clearAuth);
 
   // 추후 API 연동 시 isLoading / isError 상태를 서버 상태로 교체한다
   const [isLoading] = useState(false);
@@ -22,7 +25,16 @@ export default function MerchantHomePage() {
   const stats = MOCK_MERCHANT_STATS;
   const payments = MOCK_RECENT_PAYMENTS;
 
-  const handleLogout = () => navigate('/login');
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch {
+      // Even if the server call fails, clear local auth so the user can leave safely.
+    } finally {
+      clearAuth();
+      navigate('/login', { replace: true });
+    }
+  };
 
   // -------------------------------------------------------------------------
   // 에러 상태
