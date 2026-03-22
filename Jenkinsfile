@@ -12,6 +12,10 @@ pipeline {
         // Domain
         DOMAIN_NAME = credentials('DOMAIN_NAME')
 
+        // Frontend
+        VITE_WEB3_RPC_URL = credentials('VITE_WEB3_RPC_URL')
+        VITE_API_BASE_URL = credentials('VITE_API_BASE_URL')
+
         // Database
         POSTGRES_USER = credentials('POSTGRES_USER')
         POSTGRES_PASSWORD = credentials('POSTGRES_PASSWORD')
@@ -59,7 +63,8 @@ pipeline {
                     sh '''
                         echo "📝 [FE] 환경변수 생성..."
                         cat > .env.production << EOF
-# VITE_API_URL=${DOMAIN_NAME}
+VITE_WEB3_RPC_URL=${VITE_WEB3_RPC_URL}
+VITE_API_BASE_URL=${VITE_API_BASE_URL}
 EOF
                     '''
                 }
