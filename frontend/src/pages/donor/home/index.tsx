@@ -249,11 +249,18 @@ export default function DonorHomePage() {
           ) : (
             <div className="flex flex-col gap-3">
               {donations.slice(0, 3).map((donation) => (
-                <button
+                <div
                   key={donation.id}
-                  type="button"
-                  className="w-full text-left"
+                  className="w-full"
+                  role="button"
+                  tabIndex={0}
                   onClick={() => navigate(`/donor?view=detail&id=${donation.id}`)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      navigate(`/donor?view=detail&id=${donation.id}`);
+                    }
+                  }}
                 >
                   <Card interactive className="border border-[var(--border)]">
                     <div className="flex items-start justify-between gap-2">
@@ -297,7 +304,7 @@ export default function DonorHomePage() {
                       </div>
                     </div>
                   </Card>
-                </button>
+                </div>
               ))}
             </div>
           )}

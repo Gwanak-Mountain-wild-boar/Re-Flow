@@ -10,7 +10,6 @@ import {
   SignupPageShell,
   SignupTextField,
 } from '@/pages/signup/components';
-import { useAuthStore } from '@/stores/auth-store';
 
 interface SignupErrorResponse {
   isSuccess?: boolean;
@@ -35,7 +34,6 @@ const getSignupErrorMessage = (error: unknown) => {
 
 export default function SignupDonorPage() {
   const navigate = useNavigate();
-  const setAuth = useAuthStore((state) => state.setAuth);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
@@ -61,7 +59,7 @@ export default function SignupDonorPage() {
       setIsSubmitting(true);
       setErrorMessage('');
 
-      const response = await signupDonor({
+      await signupDonor({
         email: trimmedEmail,
         password,
         name: trimmedName,
@@ -69,12 +67,7 @@ export default function SignupDonorPage() {
         pin: trimmedPin,
       });
 
-      setAuth({
-        accessToken: response.result.accessToken,
-        role: 'DONOR',
-      });
-
-      navigate(ROUTES.DONOR_HOME, { replace: true });
+      navigate(ROUTES.LOGIN, { replace: true });
     } catch (error) {
       setErrorMessage(getSignupErrorMessage(error));
     } finally {
