@@ -2,6 +2,7 @@ package com.a103.backend.batch.job;
 
 import com.a103.backend.batch.dto.DistributionResult;
 import com.a103.backend.batch.dto.PaymentSummary;
+import com.a103.backend.batch.listener.DistributionSkipListener;
 import com.a103.backend.batch.step.processor.DistributionProcessor;
 import com.a103.backend.batch.step.processor.SettlementProcessor;
 import com.a103.backend.batch.step.reader.DistributionReader;
@@ -33,6 +34,7 @@ public class MonthlyJobConfig {
     private final DistributionReader distributionReader;
     private final DistributionProcessor distributionProcessor;
     private final DistributionWriter distributionWriter;
+    private final DistributionSkipListener distributionSkipListener;
 
     @Bean
     public Job monthlyJob() {
@@ -49,6 +51,12 @@ public class MonthlyJobConfig {
                 .reader(distributionReader.reader())
                 .processor(distributionProcessor)
                 .writer(distributionWriter)
+                .faultTolerant()
+                .retry(Exception.class)
+                .retryLimit(3)
+                .skip(Exception.class)
+                .skipLimit(10)
+                .listener(distributionSkipListener)
                 .build();
     }
 
