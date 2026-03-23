@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Gift, RefreshCw, BarChart2 } from 'lucide-react';
+import { Gift, RefreshCw } from 'lucide-react';
 import OnboardingContent from '@/components/onboarding-content';
 import PageShell from '@/components/page-shell';
 import Header from '@/components/header';
@@ -154,10 +154,8 @@ export default function DonorHomePage() {
         {/* ---------------------------------------------------------------- */}
         <button
           type="button"
-          className="grid w-full items-center px-6"
+          className="flex w-full items-center justify-center"
           style={{
-            gridTemplateColumns: 'auto 1fr auto',
-            columnGap: 16,
             border: '1px solid var(--border)',
             background: 'var(--card)',
             borderRadius: 'var(--radius-button)',
@@ -170,21 +168,10 @@ export default function DonorHomePage() {
               fontSize: 'var(--font-button)',
               fontWeight: 'var(--weight-semibold)',
               color: 'var(--foreground)',
-              paddingLeft: 2,
             }}
           >
-            내 기부 통계 보기
+            내 기부 내역 보기
           </span>
-
-          <div />
-
-          <BarChart2
-            size={18}
-            style={{
-              color: 'var(--muted-foreground)',
-              marginRight: 2,
-            }}
-          />
         </button>
         {/* ---------------------------------------------------------------- */}
         {/* 공통 하단 콘텐츠                                                  */}
