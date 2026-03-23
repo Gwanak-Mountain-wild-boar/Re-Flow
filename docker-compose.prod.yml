@@ -129,15 +129,39 @@ services:
   hardhat:
     build: ./blockchain
     container_name: hardhat_node
-    ports:
-      - "8545:8545"
+    # expose로 변경하면 호스트(외부)에서 8545로 직접 접근하는 것을 막고 Traefik을 통해서만 접근하게 하여 더 안전합니다.
+    expose: 
+      - "8545"
     volumes:
-      - .:/project   # deploy.js가 /project/backend/.env, /project/frontend/.env에 주소 기록
+      - .:/project
     restart: always
     networks:
       - shared-network
-    logging: *default-logging
+    labels:
+      - "traefik.enable=true"
+      
+      # 1. 라우터: 프론트엔드와 같은 도메인에서 /rpc 로 들어오는 요청을 가로챔
+      - "traefik.http.routers.hardhat.rule=Host(`${DOMAIN_NAME}`) && PathPrefix(`/rpc`)"
+      - "traefik.http.routers.hardhat.entrypoints=websecure"
+      - "traefik.http.routers.hardhat.tls=true"
 
+      # 2. 미들웨어 A (Rewrite): /rpc 를 잘라내서 내부로는 / 로 전달
+      - "traefik.http.middlewares.hardhat-strip.stripprefix.prefixes=/rpc"
+
+      # 3. 미들웨어 B (CORS): Vite proxy를 대신하여 CORS 에러 완벽 해결
+      - "traefik.http.middlewares.hardhat-cors.headers.accessControlAllowMethods=GET,POST,OPTIONS"
+      - "traefik.http.middlewares.hardhat-cors.headers.accessControlAllowHeaders=*"
+      - "traefik.http.middlewares.hardhat-cors.headers.accessControlAllowOriginList=*" # 운영 시 프론트 도메인으로 변경 권장
+      - "traefik.http.middlewares.hardhat-cors.headers.accessControlMaxAge=100"
+      - "traefik.http.middlewares.hardhat-cors.headers.addVaryHeader=true"
+
+      # 4. 라우터에 미들웨어 A, B 모두 적용 (쉼표로 구분)
+      - "traefik.http.routers.hardhat.middlewares=hardhat-strip, hardhat-cors"
+
+      # 5. 컨테이너 내부 8545 포트로 연결
+      - "traefik.http.services.hardhat.loadbalancer.server.port=8545"
+    logging: *default-logging
+  
   # 7. Jaeger (Tracing)
   jaeger:
     image: jaegertracing/all-in-one:latest
