@@ -1,40 +1,24 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LogOut, ChevronRight, Receipt } from 'lucide-react';
 import OnboardingContent from '@/components/onboarding-content';
 import PageShell from '@/components/page-shell';
 import Header from '@/components/header';
 import Card from '@/components/card';
-import StatCard from '@/components/stat-card';
-import Section from '@/components/section';
 import Button from '@/components/button/button';
-import { MOCK_MERCHANT_STATS, MOCK_RECENT_PAYMENTS } from '@/constants/mockData';
-import { logout } from '@/api/auth';
-import { useAuthStore } from '@/stores/auth-store';
+import BottomNav from '@/components/bottom-nav';
+import { MOCK_MERCHANT_STATS } from '@/constants/mockData';
+
 // ---------------------------------------------------------------------------
 // MerchantHomePage
 // ---------------------------------------------------------------------------
 export default function MerchantHomePage() {
   const navigate = useNavigate();
-  const clearAuth = useAuthStore((state) => state.clearAuth);
 
   // 추후 API 연동 시 isLoading / isError 상태를 서버 상태로 교체한다
   const [isLoading] = useState(false);
   const [isError] = useState(false);
 
   const stats = MOCK_MERCHANT_STATS;
-  const payments = MOCK_RECENT_PAYMENTS;
-
-  const handleLogout = async () => {
-    try {
-      await logout();
-    } catch {
-      // Even if the server call fails, clear local auth so the user can leave safely.
-    } finally {
-      clearAuth();
-      navigate('/login', { replace: true });
-    }
-  };
 
   // -------------------------------------------------------------------------
   // 에러 상태
@@ -42,14 +26,7 @@ export default function MerchantHomePage() {
   if (isError) {
     return (
       <PageShell>
-        <Header
-          title="대시보드"
-          rightSlot={
-            <button type="button" onClick={handleLogout} aria-label="로그아웃">
-              <LogOut size={20} style={{ color: 'var(--muted-foreground)' }} />
-            </button>
-          }
-        />
+        <Header title="대시보드" />
         <div className="flex flex-col items-center justify-center gap-4" style={{ padding: '80px 16px' }}>
           <p style={{ fontSize: 'var(--font-body)', color: 'var(--muted-foreground)' }}>
             데이터를 불러오지 못했습니다.
@@ -68,26 +45,11 @@ export default function MerchantHomePage() {
   if (isLoading) {
     return (
       <PageShell>
-        <Header
-          title="대시보드"
-          rightSlot={
-            <button type="button" onClick={handleLogout} aria-label="로그아웃">
-              <LogOut size={20} style={{ color: 'var(--muted-foreground)' }} />
-            </button>
-          }
-        />
+        <Header title="대시보드" />
         <div className="page-content flex flex-col gap-4">
-          <div className="h-28 animate-pulse rounded-2xl bg-[var(--card)]" />
-          <div className="grid grid-cols-2 gap-3">
-            {Array.from({ length: 2 }).map((_, i) => (
-              <div key={i} className="h-20 animate-pulse rounded-2xl bg-[var(--card)]" />
-            ))}
-          </div>
-          <div className="mt-2 flex flex-col gap-3">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-20 animate-pulse rounded-2xl bg-[var(--card)]" />
-            ))}
-          </div>
+          <div className="h-36 animate-pulse rounded-2xl bg-[var(--card)]" />
+          <div className="h-14 animate-pulse rounded-2xl bg-[var(--card)]" />
+          <div className="h-14 animate-pulse rounded-2xl bg-[var(--card)]" />
         </div>
       </PageShell>
     );
@@ -98,20 +60,14 @@ export default function MerchantHomePage() {
   // -------------------------------------------------------------------------
   return (
     <PageShell>
-      <Header
-        title="대시보드"
-        rightSlot={
-          <button type="button" onClick={handleLogout} aria-label="로그아웃">
-            <LogOut size={20} style={{ color: 'var(--muted-foreground)' }} />
-          </button>
-        }
-      />
+      <Header title="대시보드" />
 
-      <div className="page-content flex flex-col gap-6">
+      <div className="page-content flex flex-col gap-6" style={{ paddingBottom: 96 }}>
         {/* ---------------------------------------------------------------- */}
-        {/* 토큰 잔액 카드                                                    */}
+        {/* 통합 잔액 카드                                                    */}
         {/* ---------------------------------------------------------------- */}
         <Card className="bg-primary-gradient shadow-primary">
+          {/* 토큰 잔액 */}
           <p
             style={{ fontSize: 'var(--font-caption)', color: 'rgba(255, 255, 255, 0.7)', marginBottom: 6 }}
           >
@@ -135,127 +91,76 @@ export default function MerchantHomePage() {
           >
             ≈ {(stats.balanceRFL * 1000).toLocaleString()}원
           </p>
+
+          {/* 구분선 */}
+          <div
+            style={{ borderTop: '1px solid rgba(255, 255, 255, 0.2)', margin: '12px 0' }}
+          />
+
+          {/* 오늘 수취 / 이번달 수취 2열 */}
+          <div className="grid grid-cols-2 gap-2">
+            <div className="flex flex-col items-center gap-1">
+              <p style={{ fontSize: 'var(--font-caption)', color: 'rgba(255, 255, 255, 0.7)' }}>
+                오늘 수취
+              </p>
+              <p
+                style={{
+                  fontSize: 'var(--font-body)',
+                  fontWeight: 'var(--weight-semibold)',
+                  color: 'var(--foreground)',
+                }}
+              >
+                {stats.todayRFL.toFixed(3)} RFL
+              </p>
+            </div>
+            <div className="flex flex-col items-center gap-1">
+              <p style={{ fontSize: 'var(--font-caption)', color: 'rgba(255, 255, 255, 0.7)' }}>
+                이번달 수취
+              </p>
+              <p
+                style={{
+                  fontSize: 'var(--font-body)',
+                  fontWeight: 'var(--weight-semibold)',
+                  color: 'var(--foreground)',
+                }}
+              >
+                {stats.monthRFL.toFixed(3)} RFL
+              </p>
+            </div>
+          </div>
         </Card>
 
         {/* ---------------------------------------------------------------- */}
-        {/* KPI 카드 영역 (2열 그리드)                                       */}
+        {/* 정산 내역 조회 버튼 (Primary)                                     */}
         {/* ---------------------------------------------------------------- */}
-        <div className="grid grid-cols-2 gap-3">
-          <StatCard label="오늘 수취" value={`${stats.todayRFL.toFixed(3)} RFL`} />
-          <StatCard label="이번달 수취" value={`${stats.monthRFL.toFixed(3)} RFL`} />
-        </div>
+        <Button
+          variant="primary"
+          size="md"
+          fullWidth
+          onClick={() => navigate('/store/exchange-history')}
+        >
+          정산 내역 조회
+        </Button>
 
         {/* ---------------------------------------------------------------- */}
-        {/* 최근 결제 내역 영역                                               */}
+        {/* 결제 내역 조회 버튼 (Secondary)                                   */}
         {/* ---------------------------------------------------------------- */}
-        <section>
-          <Section
-            title="최근 결제 내역"
-            rightSlot={
-              <button
-                type="button"
-                className="flex items-center gap-0.5"
-                style={{ fontSize: 'var(--font-caption)', color: 'var(--primary-strong)' }}
-                onClick={() => navigate('/store/payment-history')}
-              >
-                전체보기
-                <ChevronRight size={14} />
-              </button>
-            }
-          />
-
-          {payments.length === 0 ? (
-            /* 빈 상태 */
-            <Card>
-              <div className="flex flex-col items-center gap-3 py-8 text-center">
-                <Receipt size={36} style={{ color: 'var(--muted-foreground)', opacity: 0.4 }} />
-                <div className="flex flex-col gap-1">
-                  <p style={{ fontSize: 'var(--font-body)', color: 'var(--muted-foreground)' }}>
-                    아직 결제 내역이 없습니다
-                  </p>
-                  <p
-                    style={{
-                      fontSize: 'var(--font-caption)',
-                      color: 'var(--muted-foreground)',
-                      opacity: 0.6,
-                    }}
-                  >
-                    고객이 QR을 스캔하면 결제 내역이 표시됩니다
-                  </p>
-                </div>
-              </div>
-            </Card>
-          ) : (
-            <div className="flex flex-col gap-3">
-              {payments.slice(0, 3).map((payment) => (
-                <Card key={payment.id}>
-                  <div className="flex items-start justify-between">
-                    {/* 좌측 */}
-                    <div className="flex flex-col">
-                      <p
-                        style={{
-                          fontSize: 'var(--font-body)',
-                          fontWeight: 'var(--weight-semibold)',
-                          color: 'var(--foreground)',
-                        }}
-                      >
-                        결제 수취
-                      </p>
-                      <p
-                        style={{
-                          fontSize: 'var(--font-caption)',
-                          color: 'var(--muted-foreground)',
-                          marginTop: 4,
-                        }}
-                      >
-                        {payment.date}
-                      </p>
-                      <p
-                        style={{
-                          fontSize: 'var(--font-micro)',
-                          color: 'var(--muted-foreground)',
-                          marginTop: 4,
-                        }}
-                      >
-                        {payment.id}
-                      </p>
-                    </div>
-
-                    {/* 우측 금액 */}
-                    <p
-                      style={{
-                        fontSize: 'var(--font-h3)',
-                        fontWeight: 'var(--weight-bold)',
-                        color: 'var(--success)',
-                        flexShrink: 0,
-                      }}
-                    >
-                      +{payment.amountRFL.toFixed(1)} RFL
-                    </p>
-                  </div>
-                </Card>
-              ))}
-            </div>
-          )}
-
-          {/* 정산 내역 바로가기 버튼 */}
-          <Button
-            variant="secondary"
-            size="md"
-            fullWidth
-            className="mt-3"
-            onClick={() => navigate('/store/exchange-history')}
-          >
-            <Receipt size={16} className="mr-2 shrink-0" />
-            정산 내역 보기
-          </Button>
-        </section>
+        <Button
+          variant="secondary"
+          size="md"
+          fullWidth
+          onClick={() => navigate('/store/payment-history')}
+        >
+          결제 내역 조회
+        </Button>
 
         {/* ---------------------------------------------------------------- */}
         {/* 공통 하단 콘텐츠 영역                                             */}
         {/* ---------------------------------------------------------------- */}
         <OnboardingContent />
       </div>
+
+      <BottomNav role="STORE" />
     </PageShell>
   );
 }

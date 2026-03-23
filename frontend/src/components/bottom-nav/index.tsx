@@ -1,41 +1,67 @@
-import { House, Heart, Receipt, ScanLine, Wallet } from 'lucide-react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { House, BarChart2, Receipt, Wallet, Settings } from 'lucide-react';
 
-export type BottomNavKey =
-  | 'home'
-  | 'donation'
-  | 'history'
-  | 'payment'
-  | 'settlement';
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+export type BottomNavRole = 'DONOR' | 'BENEFICIARY' | 'STORE';
 
-interface BottomNavProps {
-  current: BottomNavKey;
-  onChange?: (key: BottomNavKey) => void;
+interface NavItem {
+  label: string;
+  path: string;
+  icon: React.ComponentType<{ size?: number; style?: React.CSSProperties }>;
 }
 
-const items = [
-  { key: 'home', label: '홈', icon: House },
-  { key: 'donation', label: '기부', icon: Heart },
-  { key: 'history', label: '내역', icon: Receipt },
-  { key: 'payment', label: '결제', icon: ScanLine },
-  { key: 'settlement', label: '정산', icon: Wallet },
-] as const;
+// ---------------------------------------------------------------------------
+// Tab config per role
+// ---------------------------------------------------------------------------
+const NAV_CONFIG: Record<BottomNavRole, NavItem[]> = {
+  DONOR: [
+    { label: '홈', path: '/donor', icon: House },
+    { label: '기부 통계', path: '/donor?view=stats', icon: BarChart2 },
+    { label: '설정', path: '/settings', icon: Settings },
+  ],
+  BENEFICIARY: [
+    { label: '홈', path: '/beneficiary', icon: House },
+    { label: '결제 내역', path: '/beneficiary/history', icon: Receipt },
+    { label: '설정', path: '/settings', icon: Settings },
+  ],
+  STORE: [
+    { label: '대시보드', path: '/store', icon: House },
+    { label: '정산 내역', path: '/store/exchange-history', icon: Wallet },
+    { label: '설정', path: '/settings', icon: Settings },
+  ],
+};
 
-export default function BottomNav({ current, onChange }: BottomNavProps) {
+// ---------------------------------------------------------------------------
+// BottomNav
+// ---------------------------------------------------------------------------
+interface BottomNavProps {
+  role: BottomNavRole;
+}
+
+export default function BottomNav({ role }: BottomNavProps) {
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const items = NAV_CONFIG[role];
+  const currentPath = location.pathname + location.search;
+
   return (
     <nav
       className="fixed bottom-0 left-1/2 z-40 w-full max-w-[430px] -translate-x-1/2 backdrop-blur"
       style={{ borderTop: '1px solid var(--border)', background: 'rgba(10, 14, 24, 0.95)' }}
     >
-      <ul className="grid grid-cols-5 px-2 pb-5 pt-2">
+      <ul className="grid grid-cols-3 px-2 pb-5 pt-2">
         {items.map((item) => {
           const Icon = item.icon;
-          const active = current === item.key;
+          const active = currentPath === item.path;
 
           return (
-            <li key={item.key}>
+            <li key={item.path}>
               <button
                 type="button"
-                onClick={() => onChange?.(item.key)}
+                onClick={() => navigate(item.path)}
                 className="flex w-full flex-col items-center justify-center gap-1 rounded-xl py-2"
               >
                 <Icon

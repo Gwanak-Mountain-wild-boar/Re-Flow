@@ -11,7 +11,7 @@ import Card from '@/components/card';
 type SettlementStatus = '완료' | '처리중' | '이의 신청';
 
 interface SettlementItem {
-  month: string;
+  month: string; // 'YYYY-MM'
   amountKRW: number;
   amountRFL: number;
   status: SettlementStatus;
@@ -24,16 +24,19 @@ const SETTLEMENT_LIST: SettlementItem[] = [
   { month: '2026-03', amountKRW: 1_240_000, amountRFL: 1240.0, status: '처리중' },
   { month: '2026-02', amountKRW: 980_000, amountRFL: 980.0, status: '이의 신청' },
   { month: '2026-01', amountKRW: 450_500, amountRFL: 450.5, status: '완료' },
+  { month: '2025-12', amountKRW: 870_000, amountRFL: 870.0, status: '완료' },
+  { month: '2025-11', amountKRW: 620_000, amountRFL: 620.0, status: '완료' },
 ];
 
 // ---------------------------------------------------------------------------
-// 월 드롭다운 옵션
+// 연도별 월 옵션
 // ---------------------------------------------------------------------------
-const MONTH_OPTIONS = [
-  { value: '2026-03', label: '2026년 3월' },
-  { value: '2026-02', label: '2026년 2월' },
-  { value: '2026-01', label: '2026년 1월' },
-];
+const MONTHS_BY_YEAR: Record<string, string[]> = {
+  '2026': ['03', '02', '01'],
+  '2025': ['12', '11'],
+};
+
+const YEAR_OPTIONS = ['2026', '2025'];
 
 // ---------------------------------------------------------------------------
 // 상태 태그 클래스 매핑
@@ -57,9 +60,19 @@ function formatMonth(month: string): string {
 // ---------------------------------------------------------------------------
 export function ExchangeHistoryPage() {
   const navigate = useNavigate();
-  const [selectedMonth, setSelectedMonth] = useState('2026-03');
+  const [selectedYear, setSelectedYear] = useState('2026');
+  const [selectedMonth, setSelectedMonth] = useState('03');
 
-  const filteredList = SETTLEMENT_LIST.filter((s) => s.month === selectedMonth);
+  // 연도 변경 시 해당 연도의 첫 번째 월로 초기화
+  const handleYearChange = (year: string) => {
+    setSelectedYear(year);
+    const months = MONTHS_BY_YEAR[year] ?? [];
+    setSelectedMonth(months[0] ?? '');
+  };
+
+  const monthOptions = MONTHS_BY_YEAR[selectedYear] ?? [];
+  const selectedKey = selectedMonth ? `${selectedYear}-${selectedMonth}` : '';
+  const filteredList = SETTLEMENT_LIST.filter((s) => s.month === selectedKey);
 
   return (
     <PageShell>
@@ -79,20 +92,36 @@ export function ExchangeHistoryPage() {
         </Card>
 
         {/* ---------------------------------------------------------------- */}
-        {/* 월 선택 드롭다운                                                 */}
+        {/* 연도/월 2단계 선택 (2열 그리드)                                  */}
         {/* ---------------------------------------------------------------- */}
-        <select
-          className="input-base"
-          value={selectedMonth}
-          onChange={(e) => setSelectedMonth(e.target.value)}
-          style={{ color: 'var(--foreground)' }}
-        >
-          {MONTH_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
+        <div className="grid grid-cols-2 gap-3">
+          <select
+            className="input-base"
+            value={selectedYear}
+            onChange={(e) => handleYearChange(e.target.value)}
+            style={{ color: 'var(--foreground)' }}
+          >
+            {YEAR_OPTIONS.map((year) => (
+              <option key={year} value={year}>
+                {year}년
+              </option>
+            ))}
+          </select>
+
+          <select
+            className="input-base"
+            value={selectedMonth}
+            onChange={(e) => setSelectedMonth(e.target.value)}
+            disabled={monthOptions.length === 0}
+            style={{ color: 'var(--foreground)', opacity: monthOptions.length === 0 ? 0.5 : 1 }}
+          >
+            {monthOptions.map((m) => (
+              <option key={m} value={m}>
+                {Number(m)}월
+              </option>
+            ))}
+          </select>
+        </div>
 
         {/* ---------------------------------------------------------------- */}
         {/* 정산 리스트                                                       */}

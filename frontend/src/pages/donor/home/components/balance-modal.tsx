@@ -10,9 +10,9 @@ import { MOCK_DONOR_STATS } from '@/constants/mockData';
 type TabType = 'charge' | 'refund';
 
 // ---------------------------------------------------------------------------
-// 빠른 선택 금액
+// 충전 탭 빠른 선택 금액 (RFL)
 // ---------------------------------------------------------------------------
-const QUICK_AMOUNTS = [10_000, 30_000, 50_000];
+const CHARGE_QUICK_AMOUNTS = [10, 30, 50, 100];
 
 // ---------------------------------------------------------------------------
 // Props
@@ -31,10 +31,16 @@ export function BalanceModal({ onClose }: BalanceModalProps) {
   const stats = MOCK_DONOR_STATS;
 
   // 파생 값
-  const amountKRW = Number(amountInput.replace(/,/g, '')) || 0;
-  const amountRFL = (amountKRW / 1000).toFixed(3);
-  const canSubmit = amountKRW > 0;
+  const rawValue = Number(amountInput.replace(/,/g, '')) || 0;
+  // 충전 탭: RFL 입력 → 원화 환산
+  const chargeRFL = activeTab === 'charge' ? rawValue : 0;
+  const chargeKRW = chargeRFL * 1000;
+  // 환불 탭: 원화 입력 → RFL 환산
+  const refundKRW = activeTab === 'refund' ? rawValue : 0;
+  const refundRFL = (refundKRW / 1000).toFixed(3);
   const maxRefundKRW = stats.balanceRFL * 1000;
+
+  const canSubmit = rawValue > 0;
 
   // 탭 전환 시 금액 초기화
   const handleTabChange = (tab: TabType) => {
@@ -42,7 +48,7 @@ export function BalanceModal({ onClose }: BalanceModalProps) {
     setAmountInput('');
   };
 
-  // 금액 입력 — 숫자만 허용, 천 단위 콤마 자동 적용
+  // 금액 입력 핸들러
   const handleAmountChange = (raw: string) => {
     const digits = raw.replace(/[^0-9]/g, '');
     if (!digits) {
@@ -54,15 +60,12 @@ export function BalanceModal({ onClose }: BalanceModalProps) {
     if (activeTab === 'refund' && num > maxRefundKRW) {
       num = maxRefundKRW;
     }
-    setAmountInput(num.toLocaleString());
+    // 충전 탭은 숫자 그대로 (RFL이므로 콤마 불필요하지만 일관성 유지)
+    setAmountInput(activeTab === 'charge' ? String(num) : num.toLocaleString());
   };
 
-  const handleQuickAmount = (amount: number) => {
-    let num = amount;
-    if (activeTab === 'refund' && num > maxRefundKRW) {
-      num = maxRefundKRW;
-    }
-    setAmountInput(num.toLocaleString());
+  const handleChargeQuick = (amount: number) => {
+    setAmountInput(String(amount));
   };
 
   // CTA 실행 (Mock)
@@ -114,7 +117,7 @@ export function BalanceModal({ onClose }: BalanceModalProps) {
 
         {/* 탭 */}
         <div
-          className="flex"
+          className="flex gap-1 p-2"
           style={{ borderBottom: '1px solid var(--border)' }}
         >
           {(['charge', 'refund'] as TabType[]).map((tab) => {
@@ -123,13 +126,14 @@ export function BalanceModal({ onClose }: BalanceModalProps) {
               <button
                 key={tab}
                 type="button"
-                className="flex-1 py-3"
+                className="flex-1 h-14"
                 style={{
                   fontSize: 'var(--font-body)',
                   fontWeight: isActive ? 'var(--weight-semibold)' : 'var(--weight-normal)',
-                  color: isActive ? 'var(--primary)' : 'var(--muted-foreground)',
-                  borderBottom: isActive ? '2px solid var(--primary)' : '2px solid transparent',
-                  marginBottom: -1,
+                  color: isActive ? '#ffffff' : 'var(--muted-foreground)',
+                  background: isActive ? 'var(--primary)' : 'transparent',
+                  borderRadius: 'var(--radius-md)',
+                  transition: 'background 0.15s ease, color 0.15s ease',
                 }}
                 onClick={() => handleTabChange(tab)}
               >
@@ -165,37 +169,18 @@ export function BalanceModal({ onClose }: BalanceModalProps) {
           </Card>
 
           {/* -------------------------------------------------------------- */}
-          {/* 환불 탭 전용: 환불 가능 금액 카드                               */}
-          {/* -------------------------------------------------------------- */}
-          {activeTab === 'refund' && (
-            <Card>
-              <p
-                style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)', marginBottom: 4 }}
-              >
-                환불 가능 금액
-              </p>
-              <p
-                style={{
-                  fontSize: 'var(--font-h3)',
-                  fontWeight: 'var(--weight-semibold)',
-                  color: 'var(--foreground)',
-                }}
-              >
-                {stats.balanceRFL.toFixed(3)} RFL
-              </p>
-              <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)', marginTop: 2 }}>
-                {(stats.balanceRFL * 1000).toLocaleString()}원
-              </p>
-              <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)', marginTop: 8 }}>
-                발행 완료 상태의 미사용 RFL만 환불 가능합니다
-              </p>
-            </Card>
-          )}
-
-          {/* -------------------------------------------------------------- */}
           {/* 금액 입력 섹션                                                  */}
           {/* -------------------------------------------------------------- */}
           <div className="flex flex-col gap-3">
+            <p
+              style={{
+                fontSize: 'var(--font-body)',
+                fontWeight: 'var(--weight-semibold)',
+                color: 'var(--foreground)',
+              }}
+            >
+              {activeTab === 'charge' ? '충전 금액' : '환불 금액'}
+            </p>
             {/* 금액 입력 필드 */}
             <div className="relative">
               <input
@@ -205,39 +190,41 @@ export function BalanceModal({ onClose }: BalanceModalProps) {
                 placeholder="0"
                 value={amountInput}
                 onChange={(e) => handleAmountChange(e.target.value)}
-                style={{ paddingRight: 40 }}
+                style={{ paddingRight: 48 }}
               />
               <span
                 className="absolute right-4 top-1/2 -translate-y-1/2"
                 style={{ fontSize: 'var(--font-body)', color: 'var(--muted-foreground)' }}
               >
-                원
+                {activeTab === 'charge' ? 'RFL' : '원'}
               </span>
             </div>
 
-            {/* RFL 환산 (금액 > 0일 때만 표시) */}
-            {amountKRW > 0 && (
+            {/* 환산 힌트 (금액 > 0일 때만 표시) */}
+            {rawValue > 0 && (
               <p style={{ fontSize: 'var(--font-caption)', color: 'var(--primary)' }}>
                 {activeTab === 'charge'
-                  ? `→ ${amountRFL} RFL 발급 예정`
-                  : `→ ${amountRFL} RFL 환불`}
+                  ? `→ ${chargeKRW.toLocaleString()}원 충전`
+                  : `→ ${refundRFL} RFL 환불`}
               </p>
             )}
 
-            {/* 빠른 선택 버튼 */}
-            <div className="grid grid-cols-3 gap-2">
-              {QUICK_AMOUNTS.map((amount) => (
-                <Button
-                  key={amount}
-                  variant={amountKRW === amount ? 'primary' : 'ghost'}
-                  size="sm"
-                  fullWidth
-                  onClick={() => handleQuickAmount(amount)}
-                >
-                  {(amount / 10_000).toLocaleString()}만원
-                </Button>
-              ))}
-            </div>
+            {/* 충전 탭: 빠른 선택 버튼 */}
+            {activeTab === 'charge' && (
+              <div className="grid grid-cols-4 gap-2">
+                {CHARGE_QUICK_AMOUNTS.map((amount) => (
+                  <Button
+                    key={amount}
+                    variant={chargeRFL === amount ? 'primary' : 'secondary'}
+                    size="sm"
+                    fullWidth
+                    onClick={() => handleChargeQuick(amount)}
+                  >
+                    {amount} RFL
+                  </Button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* -------------------------------------------------------------- */}
@@ -254,15 +241,15 @@ export function BalanceModal({ onClose }: BalanceModalProps) {
           {/* -------------------------------------------------------------- */}
           <Button
             variant={activeTab === 'charge' ? 'primary' : 'danger'}
-            size="md"
+            size="lg"
             fullWidth
             disabled={!canSubmit}
             onClick={handleSubmit}
           >
             {canSubmit
               ? activeTab === 'charge'
-                ? `${amountKRW.toLocaleString()}원 충전하기`
-                : `${amountKRW.toLocaleString()}원 환불 신청`
+                ? '충전하기'
+                : '환불 신청'
               : '금액을 입력해주세요'}
           </Button>
         </div>
