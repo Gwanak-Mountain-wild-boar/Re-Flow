@@ -5,7 +5,7 @@ import jsQR from 'jsqr';
 import PageShell from '@/components/page-shell';
 import Header from '@/components/header';
 import Button from '@/components/button/button';
-import type { QrPayload, PaymentErrorType } from '@/types/payment';
+import type { PaymentErrorType } from '@/types/payment';
 
 // ---------------------------------------------------------------------------
 // 타입
@@ -19,7 +19,10 @@ export default function BeneficiaryScanPage() {
   const navigate = useNavigate();
 
   const [permission, setPermission] = useState<PermissionState>('checking');
-  const [scannedData, setScannedData] = useState<QrPayload | null>(null);
+  const [scannedToken, setScannedToken] = useState<string | null>(null);
+  const [scannedMeta, setScannedMeta] = useState<{ storeName: string; amount: number } | null>(
+    null,
+  );
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [scanError, setScanError] = useState('');
@@ -27,7 +30,7 @@ export default function BeneficiaryScanPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animFrameRef = useRef<number>(0);
-  const isScanningRef = useRef(false); // 중복 감지 방지 플래그
+  const isScanningRef = useRef(false);
   const streamRef = useRef<MediaStream | null>(null);
 
   // ---------------------------------------------------------------------------
@@ -87,9 +90,10 @@ export default function BeneficiaryScanPage() {
       return;
     }
 
-    if (isScanningRef.current) return; // 처리 중이면 루프 중단
+    if (isScanningRef.current) return;
 
-    const ctx = canvas.getContext('2d')!;
+    // willReadFrequently: true — Canvas2D readback 경고 방지
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     ctx.drawImage(video, 0, 0);
@@ -108,24 +112,31 @@ export default function BeneficiaryScanPage() {
   };
 
   // ---------------------------------------------------------------------------
-  // QR 디코딩 및 유효성 검증
+  // QR 디코딩 (JWT payload 파싱 — 서명 검증은 서버에서 처리)
   // ---------------------------------------------------------------------------
   const handleQrDetected = (raw: string) => {
     try {
-      const parsed: QrPayload = JSON.parse(atob(raw));
+      const parts = raw.split('.');
+      if (parts.length !== 3) throw new Error('invalid_jwt');
 
-      if (!parsed.merchantId || !parsed.amount || !parsed.expiresAt) {
+      // Base64url → Base64 변환 후 디코딩
+      const payload = JSON.parse(
+        atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')),
+      );
+
+      if (!payload.storeId || !payload.storeName || !payload.amount || !payload.exp) {
         throw new Error('invalid_format');
       }
 
-      // 프론트 만료 검증 (서버도 Redis TTL로 2중 검증)
-      if (Date.now() > parsed.expiresAt) {
+      // 프론트 만료 검증 (exp는 Unix timestamp 초 단위)
+      if (Date.now() / 1000 > payload.exp) {
         setScanError('QR 코드가 만료되었습니다. 소상공인에게 QR을 다시 생성해달라고 요청하세요.');
         resumeScan();
         return;
       }
 
-      setScannedData(parsed);
+      setScannedToken(raw);
+      setScannedMeta({ storeName: payload.storeName, amount: payload.amount });
       setScanError('');
       setShowConfirmModal(true);
     } catch {
@@ -141,23 +152,18 @@ export default function BeneficiaryScanPage() {
   };
 
   // ---------------------------------------------------------------------------
-  // 결제 처리 (멱등키 포함)
+  // 결제 처리
   // ---------------------------------------------------------------------------
   const handlePayment = async () => {
-    if (!scannedData) return;
+    if (!scannedToken) return;
     setIsSubmitting(true);
 
-    // 멱등키 생성 (동일 유저 중복 결제 방지)
-    const idempotencyKey = crypto.randomUUID();
-
     try {
-      // TODO: Mock 제거 후 실제 연동
-      // await axios.post(
-      //   '/api/payment',
-      //   { qrToken: btoa(JSON.stringify(scannedData)), beneficiaryId: authStore.userId },
-      //   { headers: { 'Idempotency-Key': idempotencyKey } }
-      // );
-      void idempotencyKey; // 실제 연동 전 lint 방지용
+      // TODO: 실제 연동 시 Mock 제거
+      // await axios.post('/api/payment/execute', {
+      //   qrToken: scannedToken,
+      //   beneficiaryId: authStore.userId,
+      // });
       await new Promise((res) => setTimeout(res, 1000)); // Mock
       navigate('/pay/success');
     } catch (err) {
@@ -165,14 +171,18 @@ export default function BeneficiaryScanPage() {
         (err as { response?: { data?: { error?: PaymentErrorType } } })?.response?.data?.error ??
         'unknown';
 
-      if (errorType === 'expired_qr' || errorType === 'already_used') {
+      if (errorType === 'expired' || errorType === 'invalid_token' || errorType === 'already_used') {
         setShowConfirmModal(false);
-        setScanError('결제에 실패했습니다. 소상공인에게 QR을 다시 생성해달라고 요청하세요.');
+        setScanError(
+          errorType === 'already_used'
+            ? '이미 사용된 QR 코드입니다. 소상공인에게 QR을 다시 생성해달라고 요청하세요.'
+            : 'QR 코드가 만료되었습니다. 소상공인에게 QR을 다시 생성해달라고 요청하세요.',
+        );
         resumeScan();
       } else if (errorType === 'insufficient_balance') {
         navigate('/pay/fail?type=insufficient');
       } else {
-        navigate(`/pay/fail?type=${errorType}`);
+        navigate('/pay/fail?type=unknown');
       }
     } finally {
       setIsSubmitting(false);
@@ -293,7 +303,7 @@ export default function BeneficiaryScanPage() {
       {/* ------------------------------------------------------------------ */}
       {/* 결제 확인 모달                                                      */}
       {/* ------------------------------------------------------------------ */}
-      {showConfirmModal && scannedData && (
+      {showConfirmModal && scannedMeta && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
           onClick={() => {
@@ -318,11 +328,11 @@ export default function BeneficiaryScanPage() {
 
             <div className="flex flex-col gap-3">
               {[
-                { label: '가맹점 ID', value: scannedData.merchantId },
-                { label: '결제 금액', value: `${scannedData.amount} RFL` },
+                { label: '가맹점', value: scannedMeta.storeName },
+                { label: '결제 금액', value: `${scannedMeta.amount} RFL` },
                 {
                   label: '원화 환산',
-                  value: `≈ ${(scannedData.amount * 1000).toLocaleString()}원`,
+                  value: `≈ ${(scannedMeta.amount * 1000).toLocaleString()}원`,
                 },
               ].map((row) => (
                 <div key={row.label} className="flex items-center justify-between">

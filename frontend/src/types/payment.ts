@@ -5,16 +5,19 @@ export interface PaymentHistoryItem {
   amountRFL: number;
 }
 
-export interface QrPayload {
-  merchantId: string;
-  amount: number;     // RFL 단위
-  expiresAt: number;  // Unix timestamp (ms), Date.now() + 60000
+export interface CreatePaymentResponse {
+  paymentId: string;
+  qrToken:   string;
+  expiredAt: string; // ISO 8601
+}
+
+export interface PaymentStatus {
+  status: 'pending' | 'completed' | 'expired';
 }
 
 export type PaymentErrorType =
   | 'insufficient_balance'
-  | 'expired_qr'
+  | 'expired'
   | 'already_used'
-  | 'merchant_not_found'
-  | 'duplicate_request'
+  | 'invalid_token'
   | 'unknown';
