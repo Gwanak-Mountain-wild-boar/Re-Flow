@@ -19,10 +19,12 @@ import DonorDonationHistoryPage from '@/pages/donor/donation-history';
 import BeneficiaryHomePage from '@/pages/beneficiary/home';
 import BeneficiaryPaymentPage from '@/pages/beneficiary/payment';
 import BeneficiaryHistoryPage from '@/pages/beneficiary/history';
+import BeneficiaryScanPage from '@/pages/beneficiary/scan';
 
 import StoreHomePage from '@/pages/store/home';
 import StorePaymentHistoryPage from '@/pages/store/payment-history';
 import StoreExchangeHistoryPage from '@/pages/store/exchange-history';
+import StoreQrPage from '@/pages/store/qr';
 
 import AdminSettlementsPage from '@/pages/admin/settlements';
 import AdminDistributionPage from '@/pages/admin/distribution';
@@ -59,12 +61,14 @@ export default function AppRouter() {
             <Route path={ROUTES.BENEFICIARY_HOME} element={<BeneficiaryHomePage />} />
             <Route path={ROUTES.BENEFICIARY_PAYMENT} element={<BeneficiaryPaymentPage />} />
             <Route path={ROUTES.BENEFICIARY_HISTORY} element={<BeneficiaryHistoryPage />} />
+            <Route path="/beneficiary/scan" element={<BeneficiaryScanPage />} />
           </Route>
 
           <Route element={<RoleRoutes allowedRoles={['STORE']} />}>
             <Route path={ROUTES.STORE_HOME} element={<StoreHomePage />} />
             <Route path={ROUTES.STORE_PAYMENT_HISTORY} element={<StorePaymentHistoryPage />} />
             <Route path={ROUTES.STORE_EXCHANGE_HISTORY} element={<StoreExchangeHistoryPage />} />
+            <Route path="/store/qr" element={<StoreQrPage />} />
           </Route>
 
           <Route element={<RoleRoutes allowedRoles={['ADMIN']} />}>

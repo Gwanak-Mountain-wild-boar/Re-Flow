@@ -131,10 +131,22 @@ export default function MerchantHomePage() {
         </Card>
 
         {/* ---------------------------------------------------------------- */}
-        {/* 정산 내역 조회 버튼 (Primary)                                     */}
+        {/* 결제 QR 생성 버튼 (Primary)                                      */}
         {/* ---------------------------------------------------------------- */}
         <Button
           variant="primary"
+          size="lg"
+          fullWidth
+          onClick={() => navigate('/store/qr')}
+        >
+          결제 QR 생성
+        </Button>
+
+        {/* ---------------------------------------------------------------- */}
+        {/* 정산 내역 / 결제 내역 버튼 (Secondary)                            */}
+        {/* ---------------------------------------------------------------- */}
+        <Button
+          variant="secondary"
           size="md"
           fullWidth
           onClick={() => navigate('/store/exchange-history')}
@@ -142,9 +154,6 @@ export default function MerchantHomePage() {
           정산 내역 조회
         </Button>
 
-        {/* ---------------------------------------------------------------- */}
-        {/* 결제 내역 조회 버튼 (Secondary)                                   */}
-        {/* ---------------------------------------------------------------- */}
         <Button
           variant="secondary"
           size="md"
