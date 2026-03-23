@@ -90,9 +90,9 @@ export function DonateModal({ onClose }: DonateModalProps) {
   // 파생 값
   const region =
     selectedSido && selectedSigungu ? `${selectedSido} ${selectedSigungu}` : '';
-  const amountKRW = Number(amountInput.replace(/,/g, '')) || 0;
-  const amountRFL = (amountKRW / 1000).toFixed(3);
-  const canDonate = !!region && amountKRW > 0;
+  const amountRFL = Number(amountInput.replace(/,/g, '')) || 0;
+  const amountKRW = amountRFL * 1000;
+  const canDonate = !!region && amountRFL > 0;
   const regionStats = REGION_STATS[region] ?? null;
 
   // 시/도 변경 시 시/군/구 초기화
@@ -112,10 +112,10 @@ export function DonateModal({ onClose }: DonateModalProps) {
   };
 
   // 빠른 선택 버튼
-  const QUICK_AMOUNTS = [10_000, 30_000, 50_000];
+  const QUICK_AMOUNTS = [10, 30, 50];
 
   const handleQuickAmount = (amount: number) => {
-    setAmountInput(amount.toLocaleString());
+    setAmountInput(String(amount));
   };
 
   // 기부 실행 (Mock)
@@ -309,14 +309,14 @@ export function DonateModal({ onClose }: DonateModalProps) {
                 className="absolute right-4 top-1/2 -translate-y-1/2"
                 style={{ fontSize: 'var(--font-body)', color: 'var(--muted-foreground)' }}
               >
-                원
+                RFL
               </span>
             </div>
 
-            {/* RFL 환산 (금액 > 0일 때만 표시) */}
-            {amountKRW > 0 && (
+            {/* 원화 환산 (금액 > 0일 때만 표시) */}
+            {amountRFL > 0 && (
               <p style={{ fontSize: 'var(--font-caption)', color: 'var(--primary)' }}>
-                → {amountRFL} RFL 발급 예정
+                → {amountKRW.toLocaleString()}원 기부
               </p>
             )}
 
@@ -325,12 +325,12 @@ export function DonateModal({ onClose }: DonateModalProps) {
               {QUICK_AMOUNTS.map((amount) => (
                 <Button
                   key={amount}
-                  variant={amountKRW === amount ? 'primary' : 'ghost'}
+                  variant={amountRFL === amount ? 'primary' : 'ghost'}
                   size="sm"
                   fullWidth
                   onClick={() => handleQuickAmount(amount)}
                 >
-                  {(amount / 10_000).toLocaleString()}만원
+                  {amount} RFL
                 </Button>
               ))}
             </div>
@@ -346,7 +346,7 @@ export function DonateModal({ onClose }: DonateModalProps) {
             disabled={!canDonate}
             onClick={handleDonate}
           >
-            {canDonate ? `${amountKRW.toLocaleString()}원 기부하기` : '지역과 금액을 선택해주세요'}
+            {canDonate ? `${amountRFL} RFL 기부하기` : '지역과 금액을 선택해주세요'}
           </Button>
         </div>
       </div>
