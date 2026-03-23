@@ -4,6 +4,8 @@ import com.a103.backend.batch.dto.PaymentSummary;
 import com.a103.backend.transaction.entity.Transaction;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
@@ -78,6 +80,12 @@ public interface TransactionRepository extends JpaRepository<Transaction, Intege
             BigDecimal tokenAmount,
             String period,
             Transaction.TransactionType transactionType
+    );
+
+    Page<Transaction> findBySenderIdAndTransactionType(
+            Integer senderId,
+            Transaction.TransactionType transactionType,
+            Pageable pageable
     );
 
 
