@@ -8,4 +8,8 @@ public class InvalidStatisticPeriodException extends ResponseStatusException {
     public InvalidStatisticPeriodException() {
         super(HttpStatus.BAD_REQUEST, "Invalid period");
     }
+
+    public InvalidStatisticPeriodException(String reason) {
+        super(HttpStatus.BAD_REQUEST, reason);
+    }
 }
