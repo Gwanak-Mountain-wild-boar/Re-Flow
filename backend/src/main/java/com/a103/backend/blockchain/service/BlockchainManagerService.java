@@ -459,7 +459,7 @@ public class BlockchainManagerService {
             long parsedAmount = dataWord(logItem.getData(), 1).longValue();
             return new DistributeChunkResponse(txHash, parsedRegionId, count, parsedAmount);
         }
-        return new DistributeChunkResponse(txHash, regionId, (long) beneficiaries.size(), amountPerPerson.longValue());
+        return new DistributeChunkResponse(txHash, regionId, beneficiaries.size(), amountPerPerson.longValue());
     }
 
     /**
@@ -538,8 +538,8 @@ public class BlockchainManagerService {
                 Collections.singletonList(new Uint256(BigInteger.valueOf(settlementId))),
                 Collections.emptyList()
         );
-        sendAdminTransaction(platformAddress, function);
-        return readSettlementDetails(settlementId);
+        String txHash = sendAdminTransaction(platformAddress, function);
+        return readSettlementDetails(settlementId, txHash);
     }
 
     /**
@@ -568,9 +568,9 @@ public class BlockchainManagerService {
             long parsedId = topicToLong(logItem.getTopics().get(1));
             String merchant = "0x" + logItem.getTopics().get(2).substring(26);
             long totalAmount = dataWord(logItem.getData(), 0).longValue();
-            return new SettlementTxResponse(parsedId, merchant, totalAmount);
+            return new SettlementTxResponse(parsedId, merchant, totalAmount, txHash);
         }
-        return readSettlementDetails(settlementId);
+        return readSettlementDetails(settlementId, txHash);
     }
 
     // ==========================================
@@ -833,7 +833,7 @@ public class BlockchainManagerService {
     }
 
     /** settlements 매핑에서 settlementId에 해당하는 정산 정보 조회 */
-    private SettlementTxResponse readSettlementDetails(long settlementId) throws Exception {
+    private SettlementTxResponse readSettlementDetails(long settlementId, String txHash) throws Exception {
         Function function = new Function(
                 "settlements",
                 Collections.singletonList(new Uint256(BigInteger.valueOf(settlementId))),
@@ -848,6 +848,6 @@ public class BlockchainManagerService {
         if (result.isEmpty()) throw new RuntimeException("정산 내역을 찾을 수 없습니다: settlementId=" + settlementId);
         String merchant = ((Address) result.get(0)).getValue();
         long totalAmount = ((BigInteger) result.get(1).getValue()).longValue();
-        return new SettlementTxResponse(settlementId, merchant, totalAmount);
+        return new SettlementTxResponse(settlementId, merchant, totalAmount, txHash);
     }
 }
