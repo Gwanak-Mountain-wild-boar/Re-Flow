@@ -6,7 +6,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 public interface TransactionRepository extends JpaRepository<Transaction, Integer> {
 
@@ -64,4 +66,19 @@ public interface TransactionRepository extends JpaRepository<Transaction, Intege
             GROUP BY t.receiverId
             """)
     List<PaymentSummary> findPaymentSummaryByPeriod(@Param("period") String period);
+
+    Optional<Transaction> findByTransactionIdAndTransactionType(
+            Integer transactionId,
+            Transaction.TransactionType transactionType
+    );
+
+    boolean existsBySenderIdAndReceiverIdAndTokenAmountAndPeriodAndTransactionType(
+            Integer senderId,
+            Integer receiverId,
+            BigDecimal tokenAmount,
+            String period,
+            Transaction.TransactionType transactionType
+    );
+
+
 }
