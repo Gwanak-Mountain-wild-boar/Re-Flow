@@ -15,12 +15,12 @@ public interface TransactionRepository extends JpaRepository<Transaction, Intege
     boolean existsByIdempotencyKey(String idempotencyKey);
 
     @Query("""
-        select coalesce(sum(t.tokenAmount), 0)
-        from Transaction t
-        where t.receiverId = :receiverId
-          and (:period is null or t.period = :period)
-          and t.transactionType = :transactionType
-    """)
+                select coalesce(sum(t.tokenAmount), 0)
+                from Transaction t
+                where t.receiverId = :receiverId
+                  and (:period is null or t.period = :period)
+                  and t.transactionType = :transactionType
+            """)
     Long sumAmountByReceiverIdAndPeriodAndType(
             @Param("receiverId") Integer receiverId,
             @Param("period") String period,
@@ -28,12 +28,12 @@ public interface TransactionRepository extends JpaRepository<Transaction, Intege
     );
 
     @Query("""
-        select coalesce(sum(t.tokenAmount), 0)
-        from Transaction t
-        where t.senderId = :senderId
-          and (:period is null or t.period = :period)
-          and t.transactionType = :transactionType
-    """)
+                select coalesce(sum(t.tokenAmount), 0)
+                from Transaction t
+                where t.senderId = :senderId
+                  and (:period is null or t.period = :period)
+                  and t.transactionType = :transactionType
+            """)
     Long sumAmountBySenderIdAndPeriodAndType(
             @Param("senderId") Integer senderId,
             @Param("period") String period,
@@ -41,13 +41,13 @@ public interface TransactionRepository extends JpaRepository<Transaction, Intege
     );
 
     @Query("""
-        select coalesce(sum(t.tokenAmount), 0)
-        from Transaction t
-        where t.transactionType = :transactionType
-          and t.senderId = :senderId
-          and t.receiverId = :receiverId
-          and t.period = :period
-    """)
+                select coalesce(sum(t.tokenAmount), 0)
+                from Transaction t
+                where t.transactionType = :transactionType
+                  and t.senderId = :senderId
+                  and t.receiverId = :receiverId
+                  and t.period = :period
+            """)
     Long sumPaymentAmountBySenderIdAndReceiverIdAndPeriod(
             @Param("senderId") Integer senderId,
             @Param("receiverId") Integer receiverId,
@@ -61,8 +61,10 @@ public interface TransactionRepository extends JpaRepository<Transaction, Intege
                 SUM(t.tokenAmount)
             )
             FROM Transaction t
+            JOIN FdsLog f ON f.transactionId = t.transactionId
             WHERE t.transactionType = 'PAYMENT'
               AND t.period = :period
+              AND f.status = com.a103.backend.fds.entity.FdsLog.FdsStatus.APPROVED
             GROUP BY t.receiverId
             """)
     List<PaymentSummary> findPaymentSummaryByPeriod(@Param("period") String period);
