@@ -37,7 +37,7 @@ public class PaymentController {
                     .body(ApiResponse.ok(response));
         } catch (BusinessException e) {
             return ResponseEntity.status(e.getStatus())
-                    .body(ApiResponse.fail(HttpStatus.valueOf(e.getCode()), e.getMessage()));
+                    .body(ApiResponse.fail(e.getStatus(), e.getMessage()));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(ApiResponse.fail(HttpStatus.INTERNAL_SERVER_ERROR, "결제 처리 중 서버 오류가 발생했습니다."));
