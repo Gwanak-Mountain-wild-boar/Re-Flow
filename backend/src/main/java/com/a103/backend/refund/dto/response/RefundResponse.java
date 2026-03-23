@@ -1,0 +1,17 @@
+package com.a103.backend.refund.dto.response;
+
+import lombok.Builder;
+import lombok.Getter;
+
+@Getter
+@Builder
+public class RefundResponse {
+    private Integer transactionId;
+    private Integer originalChargeTransactionId;
+    private String onchainTxHash;
+    private Long refundCashAmount;
+    private String period;
+    private Integer senderId;
+    private Integer receiverId;
+    private String transactionType;
+}
