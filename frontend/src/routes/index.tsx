@@ -28,6 +28,8 @@ import AdminSettlementsPage from '@/pages/admin/settlements';
 import AdminDistributionPage from '@/pages/admin/distribution';
 import PaySuccessPage from '@/pages/payment/pay-success';
 import PayFailPage from '@/pages/payment/pay-fail';
+import PendingPage from '@/pages/pending';
+import SettingsPage from '@/pages/settings';
 
 export default function AppRouter() {
   return (
@@ -44,6 +46,9 @@ export default function AppRouter() {
         <Route path="/pay/fail" element={<PayFailPage />} />
 
         <Route element={<PrivateRoutes />}>
+          <Route path={ROUTES.PENDING} element={<PendingPage />} />
+          <Route path={ROUTES.SETTINGS} element={<SettingsPage />} />
+
           <Route element={<RoleRoutes allowedRoles={['DONOR']} />}>
             <Route path={ROUTES.DONOR_HOME} element={<DonorHomePage />} />
             <Route path={ROUTES.DONOR_DONATION} element={<DonorDonationPage />} />

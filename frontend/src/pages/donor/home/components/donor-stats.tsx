@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import PageShell from '@/components/page-shell';
 import Header from '@/components/header';
 import Card from '@/components/card';
+import BottomNav from '@/components/bottom-nav';
 
 // ---------------------------------------------------------------------------
 // 타입
@@ -65,7 +66,7 @@ export function DonorStatsPage() {
     <PageShell>
       <Header title="기부 내역" onBack={() => navigate(-1)} />
 
-      <div className="page-content flex flex-col gap-4">
+      <div className="page-content flex flex-col gap-4" style={{ paddingBottom: 96 }}>
         {/* ---------------------------------------------------------------- */}
         {/* 연도 선택 드롭다운                                               */}
         {/* ---------------------------------------------------------------- */}
@@ -183,6 +184,7 @@ export function DonorStatsPage() {
                     ? { borderBottom: '1px solid var(--border)' }
                     : undefined
                 }
+                onClick={() => navigate(`/donor?view=month&year=${selectedYear}&month=${row.month}`)}
               >
                 <p
                   className="text-left"
@@ -219,6 +221,8 @@ export function DonorStatsPage() {
           )}
         </Card>
       </div>
+
+      <BottomNav role="DONOR" />
     </PageShell>
   );
 }
