@@ -53,4 +53,15 @@ public class JwtTokenProvider {
             return false;
         }
     }
+
+    public Integer getUserId(String token) {
+        String subject = Jwts.parser()
+                .verifyWith(secretKey)
+                .build()
+                .parseSignedClaims(token)
+                .getPayload()
+                .getSubject();
+
+        return Integer.valueOf(subject);
+    }
 }
