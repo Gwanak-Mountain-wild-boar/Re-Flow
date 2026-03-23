@@ -29,4 +29,31 @@ public interface StatisticsRepository extends JpaRepository<Statistics, String> 
             ORDER BY r.region_id
             """, nativeQuery = true)
     List<RegionDonationSummaryProjection> findRegionDonationSummaries(@Param("period") String period);
+
+    interface RegionDonationDetailProjection {
+        Integer getRegionId();
+        String getSido();
+        String getSigungu();
+        Long getTotalAmount();
+        Integer getBeneficiaryCount();
+    }
+
+    @Query(value = """
+            SELECT
+                r.region_id AS regionId,
+                r.sido AS sido,
+                r.sigungu AS sigungu,
+                COALESCE(SUM(s.donation_sum), 0) AS totalAmount,
+                COALESCE(MAX(s.beneficiary_count), r.beneficiary_count) AS beneficiaryCount
+            FROM regions r
+            LEFT JOIN statistics s
+                ON s.region_id = r.region_id
+               AND s.period = :period
+            WHERE r.region_id = :regionId
+            GROUP BY r.region_id, r.sido, r.sigungu, r.beneficiary_count
+            """, nativeQuery = true)
+    RegionDonationDetailProjection findRegionDonationDetail(
+            @Param("regionId") Integer regionId,
+            @Param("period") String period
+    );
 }
