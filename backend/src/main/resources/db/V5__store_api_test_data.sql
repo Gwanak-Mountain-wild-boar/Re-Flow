@@ -72,15 +72,15 @@ VALUES
     -- 수혜자
     (2, NULL, 'BENEFICIARY', '김수혜',
      'beneficiary@test.com',
-     '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
-     '$2a$10$YwB5NJUEmBxP8HOyDrY8DeKzqUf9pLp8OaY0.0hbYJMiFpGOt7mJe',
+     '$2a$10$9pKgetIecdfacBV9dysbye9qMTTLb896jACZYBtUt94tYXamtYTCG',
+     '$2a$10$vl1aX3xWIjaa/XxOFqjlnOk/.SlkFtyRn7gWOssgFmdCklHIME6Yy',
      1, 37.51740, 127.04730, NULL),
 
     -- 가맹점
     (3, 'FOOD01', 'STORE', '테스트가게',
      'store@test.com',
-     '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
-     '$2a$10$YwB5NJUEmBxP8HOyDrY8DeKzqUf9pLp8OaY0.0hbYJMiFpGOt7mJe',
+     '$2a$10$9pKgetIecdfacBV9dysbye9qMTTLb896jACZYBtUt94tYXamtYTCG',
+     '$2a$10$vl1aX3xWIjaa/XxOFqjlnOk/.SlkFtyRn7gWOssgFmdCklHIME6Yy',
      1, 37.51750, 127.04750, '110-123-456789');
 
 
