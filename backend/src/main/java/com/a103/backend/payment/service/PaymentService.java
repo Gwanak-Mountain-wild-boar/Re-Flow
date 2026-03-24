@@ -5,6 +5,7 @@ import com.a103.backend.account.repository.AccountRepository;
 import com.a103.backend.blockchain.dto.response.SpendTxResponse;
 import com.a103.backend.blockchain.service.BlockchainManagerService;
 import com.a103.backend.common.exception.BusinessException;
+import com.a103.backend.payment.dto.redis.PaymentIntentRedisDto;
 import com.a103.backend.payment.dto.request.PaymentRequest;
 import com.a103.backend.payment.dto.response.PaymentResponse;
 import com.a103.backend.transaction.entity.Transaction;
@@ -38,25 +39,53 @@ public class PaymentService {
     private final AllocationQueryService allocationQueryService;
     private final PaymentLockService paymentLockService;
 
+    // QR 결제 연동용 추가
+    private final PaymentIntentRedisService paymentIntentRedisService;
+    private final PaymentIntentLockService paymentIntentLockService;
+
     /**
      * 결제.
      *
-     * 수혜자의 가맹점 결제를 처리하며,
-     * 결제 전 정책 검증(P1~P4), 온체인 결제, 거래 내역 저장까지 담당한다.
+     * 일반 결제와 QR(paymentId) 결제를 모두 처리한다.
      *
      * 처리 흐름:
-     * 멱등성 검증 -> 사용자/계정 조회 -> P1 락 획득 -> PIN/계정 상태 검증
-     * -> 가맹점 역할 검증 -> 잔액 검증(P1) -> 단건 한도 검증(P4)
-     * -> 결제 횟수 예약(P3) -> 월 가맹점 한도 검증(P2)
-     * -> 온체인 결제 -> 거래 저장 -> 락 해제
+     * 1) paymentId 존재 시 Redis 결제 요청 검증
+     * 2) paymentId 기준 락 획득
+     * 3) 기존 결제 정책(P1~P4) 검증
+     * 4) 온체인 결제
+     * 5) DB 저장
+     * 6) QR 결제인 경우 Redis status completed 처리
      *
      * 주의:
-     * - P3 예약 이후 온체인 실패/DB 저장 실패 시 예약 롤백 필요
-     * - period는 request.getPeriod() 기준으로 일관되게 사용
+     * - paymentId는 조회 시 삭제하지 않고 TTL로 만료시킨다.
+     * - paymentId 기반 중복 execute는 락으로 막는다.
+     * - 온체인 성공 후 DB 실패는 치명적이므로 강하게 로그를 남긴다.
      */
     public PaymentResponse pay(Authentication authentication, PaymentRequest request, String idempotencyKey) throws Exception {
-        Integer beneficiaryId = extractUserId(authentication); // auth 붙으면 실제 구현 필요
+        Integer beneficiaryId = extractUserId(authentication);
         String period = request.getPeriod();
+
+        PaymentIntentRedisDto paymentIntent = null;
+        String paymentIntentLockToken = null;
+
+        // 1. QR 결제인 경우 paymentId 검증
+        if (request.getPaymentId() != null && !request.getPaymentId().isBlank()) {
+            paymentIntent = validatePaymentIntent(
+                    request.getPaymentId(),
+                    request.getStoreUserId(),
+                    request.getAmount()
+            );
+
+            // 2. 같은 paymentId에 대한 동시 execute 방지
+            paymentIntentLockToken = paymentIntentLockService.acquireLock(request.getPaymentId());
+            if (paymentIntentLockToken == null) {
+                throw new BusinessException(
+                        "PAYMENT_ALREADY_IN_PROGRESS",
+                        "이미 해당 QR 결제가 처리 중입니다.",
+                        HttpStatus.CONFLICT
+                );
+            }
+        }
 
         validateIdempotency(idempotencyKey);
 
@@ -137,7 +166,39 @@ public class PaymentService {
                 );
             } catch (Exception e) {
                 rollbackReservedPaymentQuietly(beneficiaryId, storeUser.getUserId(), idempotencyKey);
-                throw e;
+
+                log.error(
+                        "CRITICAL - 온체인 결제 성공 후 DB 저장 실패. beneficiaryId={}, storeUserId={}, paymentId={}, amount={}, txHash={}, idempotencyKey={}",
+                        beneficiaryId,
+                        storeUser.getUserId(),
+                        request.getPaymentId(),
+                        request.getAmount(),
+                        txResult.getTransactionHash(),
+                        idempotencyKey,
+                        e
+                );
+
+                throw new BusinessException(
+                        "PAYMENT_DB_SAVE_FAILED_AFTER_ONCHAIN_SUCCESS",
+                        "블록체인 결제는 성공했지만 내부 저장에 실패했습니다. 관리자 확인이 필요합니다.",
+                        HttpStatus.INTERNAL_SERVER_ERROR
+                );
+            }
+
+            // QR 결제인 경우에만 completed 처리
+            if (paymentIntent != null) {
+                try {
+                    paymentIntentRedisService.markCompleted(request.getPaymentId());
+                } catch (Exception e) {
+                    log.error(
+                            "WARN - 결제 성공 후 payment intent completed 처리 실패. paymentId={}, beneficiaryId={}, storeUserId={}, amount={}",
+                            request.getPaymentId(),
+                            beneficiaryId,
+                            storeUser.getUserId(),
+                            request.getAmount(),
+                            e
+                    );
+                }
             }
 
             return PaymentResponse.builder()
@@ -157,7 +218,90 @@ public class PaymentService {
             throw e;
         } finally {
             paymentLockService.releaseP1Lock(beneficiaryId, p1LockToken);
+
+            if (request.getPaymentId() != null && paymentIntentLockToken != null) {
+                paymentIntentLockService.releaseLock(request.getPaymentId(), paymentIntentLockToken);
+            }
         }
+    }
+
+    /**
+     * paymentId 기반 결제 요청 검증
+     *
+     * 검증 항목:
+     * - Redis 존재 여부
+     * - 만료 여부
+     * - status = pending 여부
+     * - 요청 storeUserId 일치 여부
+     * - 요청 amount 일치 여부
+     */
+    private PaymentIntentRedisDto validatePaymentIntent(
+            String paymentId,
+            Integer requestStoreId,
+            Long requestAmount
+    ) {
+        PaymentIntentRedisDto intent = paymentIntentRedisService.get(paymentId)
+                .orElseThrow(() -> new BusinessException(
+                        "PAYMENT_INTENT_NOT_FOUND",
+                        "결제 요청이 존재하지 않거나 이미 만료되었습니다.",
+                        HttpStatus.NOT_FOUND
+                ));
+
+        if (paymentIntentRedisService.isExpired(intent)) {
+            try {
+                paymentIntentRedisService.markExpired(paymentId);
+            } catch (Exception e) {
+                log.error("payment intent 만료 처리 실패. paymentId={}", paymentId, e);
+            }
+
+            throw new BusinessException(
+                    "PAYMENT_INTENT_EXPIRED",
+                    "결제 요청이 만료되었습니다.",
+                    HttpStatus.GONE
+            );
+        }
+
+        if (!"pending".equalsIgnoreCase(intent.getStatus())) {
+            if ("completed".equalsIgnoreCase(intent.getStatus())) {
+                throw new BusinessException(
+                        "PAYMENT_ALREADY_COMPLETED",
+                        "이미 완료된 결제입니다.",
+                        HttpStatus.CONFLICT
+                );
+            }
+
+            if ("expired".equalsIgnoreCase(intent.getStatus())) {
+                throw new BusinessException(
+                        "PAYMENT_INTENT_EXPIRED",
+                        "결제 요청이 만료되었습니다.",
+                        HttpStatus.GONE
+                );
+            }
+
+            throw new BusinessException(
+                    "INVALID_PAYMENT_STATUS",
+                    "결제 요청 상태가 올바르지 않습니다.",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
+
+        if (!String.valueOf(requestStoreId).equals(intent.getStoreId())) {
+            throw new BusinessException(
+                    "PAYMENT_STORE_MISMATCH",
+                    "결제 요청의 가맹점 정보가 일치하지 않습니다.",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
+
+        if (!requestAmount.equals(intent.getAmount())) {
+            throw new BusinessException(
+                    "PAYMENT_AMOUNT_MISMATCH",
+                    "결제 요청의 금액이 일치하지 않습니다.",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
+
+        return intent;
     }
 
     /**
@@ -187,7 +331,6 @@ public class PaymentService {
      * 입력한 PIN 번호가 사용자 PIN과 일치하는지 확인
      */
     private void validatePin(User beneficiary, String pinCode) {
-        // 현재는 평문 비교, 이후 passwordEncoder 등으로 교체 필요
         if (beneficiary.getPinCodeHash() == null || !beneficiary.getPinCodeHash().equals(pinCode)) {
             throw new BusinessException(
                     "INVALID_PIN_CODE",
@@ -277,7 +420,6 @@ public class PaymentService {
 
         switch (result) {
             case RESERVED -> {
-                // 정상 진행
             }
             case LIMIT_EXCEEDED -> throw new BusinessException(
                     "DAILY_PAYMENT_LIMIT_EXCEEDED",
