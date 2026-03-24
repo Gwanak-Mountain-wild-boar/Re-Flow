@@ -110,5 +110,10 @@ public interface TransactionRepository extends JpaRepository<Transaction, Intege
             Pageable pageable
     );
 
+    Page<Transaction> findByReceiverIdAndTransactionType(
+            Integer receiverId,
+            Transaction.TransactionType transactionType,
+            Pageable pageable
+    );
 
 }
