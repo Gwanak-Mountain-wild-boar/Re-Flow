@@ -1,7 +1,11 @@
 package com.a103.backend.statistic.repository;
 
 import com.a103.backend.statistic.entity.Statistics;
+
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -56,4 +60,43 @@ public interface StatisticsRepository extends JpaRepository<Statistics, String> 
             @Param("regionId") Integer regionId,
             @Param("period") String period
     );
+
+    Optional<Statistics> findByStatDayAndRegionId(String statDay, Integer regionId);
+
+    List<Statistics> findAllByPeriod(String period);
+
+    List<Statistics> findAllByPeriodAndRegionId(String period, Integer regionId);
+
+    @Query("""
+        select coalesce(sum(s.donationSum), 0)
+        from Statistics s
+        where s.period = :period
+          and (:regionId is null or s.regionId = :regionId)
+    """)
+    Long sumDonationSumByPeriod(String period, Integer regionId);
+
+    @Query("""
+        select coalesce(sum(s.donationCount), 0)
+        from Statistics s
+        where s.period = :period
+          and (:regionId is null or s.regionId = :regionId)
+    """)
+    Integer sumDonationCountByPeriod(String period, Integer regionId);
+
+    @Query("""
+        select coalesce(sum(s.tokenUsageSum), 0)
+        from Statistics s
+        where s.period = :period
+          and (:regionId is null or s.regionId = :regionId)
+    """)
+    BigDecimal sumTokenUsageSumByPeriod(String period, Integer regionId);
+
+    @Query("""
+        select s
+        from Statistics s
+        where s.period = :period
+          and (:regionId is null or s.regionId = :regionId)
+        order by s.statDay desc
+    """)
+    List<Statistics> findLatestSnapshotCandidates(String period, Integer regionId);
 }
