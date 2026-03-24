@@ -71,7 +71,7 @@ export default function DonorHomePage() {
               <p
                 style={{ fontSize: 'var(--font-caption)', color: 'rgba(255, 255, 255, 0.7)' }}
               >
-                소각
+                사용 완료
               </p>
               <p
                 style={{
