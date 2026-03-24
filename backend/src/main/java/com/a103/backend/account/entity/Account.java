@@ -60,6 +60,10 @@ public class Account {
         ACTIVATED, BLACKLISTED, DELETED
     }
 
+    public void blacklist() {
+        this.status = AccountStatus.BLACKLISTED;
+    }
+
     public void delete() {
         this.status = AccountStatus.DELETED;
         this.deletedAt = LocalDateTime.now();
