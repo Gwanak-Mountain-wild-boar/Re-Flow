@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.security.core.Authentication;
 
 @RestController
-@RequestMapping("/api/v1/issuances")
+@RequestMapping("/charge")
 @RequiredArgsConstructor
 public class ChargeController {
 

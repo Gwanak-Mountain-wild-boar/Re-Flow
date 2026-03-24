@@ -134,7 +134,7 @@ public class ChargeService {
 //        CustomUserPrincipal principal = (CustomUserPrincipal) authentication.getPrincipal();
 //        return principal.getUserId();
 //        return Integer.valueOf(authentication.getName());
-        return 1001; // 테스트용 임시
+        return 10001; // 테스트용 임시
     }
 
     private void validateRequest(ChargeRequest request) {

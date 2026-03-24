@@ -10,7 +10,7 @@ import java.util.Collections;
 import java.util.UUID;
 
 /**
- * 기부자 충전 환불(REFUND) 전용 분산 락 서비스.
+ * 기부자 환불(REFUND) 전용 분산 락 서비스.
  *
  * 동일 기부자에 대한 동시 환불을 막기 위해 Redis 기반 락을 사용한다.
  * 락 값에는 UUID 토큰을 저장하고, 해제 시에는 자신이 획득한 락만 삭제하도록 Lua 스크립트를 사용한다.
@@ -81,7 +81,7 @@ public class RefundLockService {
      * 기부자 기준 환불 락 키를 생성한다.
      */
     private String buildRefundLockKey(Integer donorId) {
-        return "lock:charge:refund:donor:" + donorId;
+        return "lock:refund:donor:" + donorId;
     }
 
     /**
