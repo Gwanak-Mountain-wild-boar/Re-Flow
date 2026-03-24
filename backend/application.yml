@@ -11,3 +11,7 @@ spring:
   batch:
     job:
       enabled: false
+
+fds:
+  api:
+    url: ${FDS_API_URL}

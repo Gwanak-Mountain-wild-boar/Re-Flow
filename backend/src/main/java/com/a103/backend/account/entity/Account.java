@@ -57,7 +57,7 @@ public class Account {
     }
 
     public enum AccountStatus {
-        ACTIVATED, DELETED
+        ACTIVATED, BLACKLISTED, DELETED
     }
 
     public void delete() {
