@@ -35,7 +35,9 @@ public interface StatisticsRepository extends JpaRepository<Statistics, String> 
         String getSido();
         String getSigungu();
         Long getTotalAmount();
+        Integer getDonationCount();
         Integer getBeneficiaryCount();
+        Integer getStoreCount();
     }
 
     @Query(value = """
@@ -44,16 +46,34 @@ public interface StatisticsRepository extends JpaRepository<Statistics, String> 
                 r.sido AS sido,
                 r.sigungu AS sigungu,
                 COALESCE(SUM(s.donation_sum), 0) AS totalAmount,
-                COALESCE(MAX(s.beneficiary_count), r.beneficiary_count) AS beneficiaryCount
+                COALESCE(SUM(s.donation_count), 0) AS donationCount,
+                COALESCE(MAX(s.beneficiary_count), r.beneficiary_count) AS beneficiaryCount,
+                COALESCE(MAX(s.store_count), 0) AS storeCount
             FROM regions r
             LEFT JOIN statistics s
                 ON s.region_id = r.region_id
-               AND s.period = :period
             WHERE r.region_id = :regionId
             GROUP BY r.region_id, r.sido, r.sigungu, r.beneficiary_count
             """, nativeQuery = true)
-    RegionDonationDetailProjection findRegionDonationDetail(
-            @Param("regionId") Integer regionId,
-            @Param("period") String period
-    );
+    RegionDonationDetailProjection findRegionDonationDetail(@Param("regionId") Integer regionId);
+
+    interface RegionDonationTrendProjection {
+        String getPeriod();
+        Long getDonationAmount();
+        Integer getDonationCount();
+        Integer getStoreCount();
+    }
+
+    @Query(value = """
+            SELECT
+                s.period AS period,
+                COALESCE(SUM(s.donation_sum), 0) AS donationAmount,
+                COALESCE(SUM(s.donation_count), 0) AS donationCount,
+                COALESCE(MAX(s.store_count), 0) AS storeCount
+            FROM statistics s
+            WHERE s.region_id = :regionId
+            GROUP BY s.period
+            ORDER BY s.period
+            """, nativeQuery = true)
+    List<RegionDonationTrendProjection> findRegionDonationTrends(@Param("regionId") Integer regionId);
 }
