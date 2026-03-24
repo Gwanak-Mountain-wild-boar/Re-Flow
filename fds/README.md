@@ -17,7 +17,7 @@ fds/
 │   ├── trainer.py              DQN 학습기
 │   ├── evaluator.py            성능 평가기
 │   └── data_generator.py       시뮬레이션 학습 데이터 생성기 (로컬 전용)
-├── models/                     학습된 모델 파일 (git 제외)
+├── models/                     학습된 모델 파일
 ├── data/                       학습 데이터 CSV (git 제외)
 ├── tests/
 │   ├── test_main.py            API 단위 테스트
@@ -30,6 +30,8 @@ fds/
 ---
 
 ## 빠른 시작
+
+모델 파일(`models/fds_model.weights.h5`)이 포함되어 있으므로 별도 학습 없이 바로 서버를 실행할 수 있습니다.
 
 ### 가상환경 생성 및 서버 실행
 
@@ -60,7 +62,9 @@ cp .env.example .env
 # .env 파일을 열어 DB_URL, MODEL_PATH 실제 값 입력
 ```
 
-### 모델 학습 (최초 1회, 로컬 전용)
+### 모델 재학습 (선택사항)
+
+모델을 새로 학습하고 싶은 경우에만 실행합니다.
 
 ```bash
 # 학습 데이터 생성
@@ -154,4 +158,4 @@ TF_CPP_MIN_LOG_LEVEL=3 pytest tests/test_main.py -v
 |---|---|---|
 | `DB_URL` | PostgreSQL 연결 URL | - |
 | `MODEL_PATH` | 모델 파일 경로 | `models/fds_model.weights.h5` |
-| `FDS_ENV` | 실행 환경 (`local` 설정 시 tqdm 활성화) | - |
+| `FDS_ENV` | 실행 환경 (`local` 설정 시 tqdm 활성화) 
