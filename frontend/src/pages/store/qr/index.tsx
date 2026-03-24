@@ -3,11 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { CheckCircle, Clock } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useQuery } from '@tanstack/react-query';
+import api from '@/api/axios';
 import PageShell from '@/components/page-shell';
 import Header from '@/components/header';
 import Card from '@/components/card';
 import Button from '@/components/button/button';
-import type { CreatePaymentResponse, PaymentStatus } from '@/types/payment';
+import type { CreatePaymentResponse, PaymentStatusResponse } from '@/types/payment';
 
 // ---------------------------------------------------------------------------
 // StoreQrPage
@@ -21,42 +22,26 @@ export default function StoreQrPage() {
   const [isExpired, setIsExpired] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
 
-  const amountRFL = Number(amountInput) || 0;
+  const amountKRW = Number(amountInput) || 0;
 
   // ---------------------------------------------------------------------------
   // QR 생성 (서버 호출)
   // ---------------------------------------------------------------------------
   const handleGenerateQr = async () => {
-    if (amountRFL <= 0 || isCreating) return;
+    if (amountKRW <= 0 || isCreating) return;
     setIsCreating(true);
     setPaymentData(null);
     setIsExpired(false);
 
     try {
-      // TODO: 실제 연동 시 Mock 제거
-      // const res = await axios.post('/api/payment/create', {
-      //   storeId: 'STORE-MOCK-001',
-      //   amount: amountRFL,
-      // });
-      // setPaymentData(res.data);
-
-      // Mock 응답
-      const paymentId = `pay_${Date.now()}`;
-      const mockData: CreatePaymentResponse = {
-        paymentId,
-        qrToken: btoa(
-          JSON.stringify({
-            paymentId,
-            storeId: 'STORE-MOCK-001',
-            storeName: '청년카페 오늘', // TODO: authStore에서 실제 가맹점명 주입
-            amount: amountRFL,
-            exp: Math.floor((Date.now() + 120_000) / 1000),
-          }),
-        ),
-        expiredAt: new Date(Date.now() + 120_000).toISOString(),
-      };
-      setPaymentData(mockData);
-      setSecondsLeft(120);
+      const res = await api.post<CreatePaymentResponse>('/api/payment/create', {
+        amount: amountKRW,
+      });
+      setPaymentData(res.data);
+      const secondsRemaining = Math.floor(
+        (new Date(res.data.expiredAt).getTime() - Date.now()) / 1000,
+      );
+      setSecondsLeft(secondsRemaining);
     } catch {
       alert('QR 생성에 실패했습니다. 다시 시도해주세요.');
     } finally {
@@ -65,7 +50,7 @@ export default function StoreQrPage() {
   };
 
   // ---------------------------------------------------------------------------
-  // 120초 카운트다운
+  // 카운트다운
   // ---------------------------------------------------------------------------
   useEffect(() => {
     if (!paymentData || isExpired) return;
@@ -82,18 +67,18 @@ export default function StoreQrPage() {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [paymentData, isExpired]);
+  }, [paymentData]);
 
   // ---------------------------------------------------------------------------
-  // 결제 완료 폴링 (TanStack Query, 1.5초마다)
+  // 결제 완료 폴링 (1.5초마다)
   // ---------------------------------------------------------------------------
   const { data: statusData } = useQuery({
     queryKey: ['paymentStatus', paymentData?.paymentId],
-    queryFn: async (): Promise<PaymentStatus> => {
-      // TODO: 실제 연동 시 Mock 제거
-      // const res = await axios.get(`/api/payment/status?paymentId=${paymentData!.paymentId}`);
-      // return res.data;
-      return { status: 'pending' }; // Mock
+    queryFn: async (): Promise<PaymentStatusResponse> => {
+      const res = await api.get<PaymentStatusResponse>(
+        `/api/payment/status?paymentId=${paymentData!.paymentId}`,
+      );
+      return res.data;
     },
     enabled: !!paymentData && !isExpired,
     refetchInterval: 1500,
@@ -123,9 +108,7 @@ export default function StoreQrPage() {
       <Header title="결제 QR 생성" onBack={() => navigate(-1)} />
 
       <div className="page-content flex flex-col gap-6">
-        {/* ---------------------------------------------------------------- */}
-        {/* 금액 입력 섹션                                                    */}
-        {/* ---------------------------------------------------------------- */}
+        {/* 금액 입력 섹션 */}
         <div className="flex flex-col gap-3">
           <p
             style={{
@@ -151,26 +134,26 @@ export default function StoreQrPage() {
               className="absolute right-4 top-1/2 -translate-y-1/2"
               style={{ fontSize: 'var(--font-body)', color: 'var(--muted-foreground)' }}
             >
-              RFL
+              원
             </span>
           </div>
 
-          {amountRFL > 0 && (
+          {amountKRW > 0 && (
             <p style={{ fontSize: 'var(--font-caption)', color: 'var(--primary)' }}>
-              → {(amountRFL * 1000).toLocaleString()}원
+              → {(amountKRW / 1000).toFixed(3)} RFL
             </p>
           )}
 
           <div className="grid grid-cols-4 gap-2">
-            {[5, 10, 20, 50].map((amount) => (
+            {[1000, 3000, 5000, 10000].map((amount) => (
               <Button
                 key={amount}
-                variant={amountRFL === amount ? 'primary' : 'secondary'}
+                variant={amountKRW === amount ? 'primary' : 'secondary'}
                 size="sm"
                 fullWidth
                 onClick={() => setAmountInput(String(amount))}
               >
-                {amount} RFL
+                {amount >= 10000 ? `${amount / 10000}만원` : `${amount / 1000}천원`}
               </Button>
             ))}
           </div>
@@ -179,20 +162,17 @@ export default function StoreQrPage() {
             variant="primary"
             size="lg"
             fullWidth
-            disabled={amountRFL <= 0 || isCreating}
+            disabled={amountKRW <= 0 || isCreating}
             onClick={handleGenerateQr}
           >
             {isCreating ? 'QR 생성 중...' : 'QR 생성'}
           </Button>
         </div>
 
-        {/* ---------------------------------------------------------------- */}
-        {/* QR 코드 영역                                                      */}
-        {/* ---------------------------------------------------------------- */}
+        {/* QR 코드 영역 */}
         {paymentData && (
           <Card>
             <div className="flex flex-col items-center gap-4">
-              {/* QR 이미지 (만료 시 흐리게) */}
               <div
                 className="rounded-2xl p-4"
                 style={{
@@ -204,7 +184,6 @@ export default function StoreQrPage() {
                 <QRCodeSVG value={paymentData.qrToken} size={200} level="M" />
               </div>
 
-              {/* 금액 */}
               <div className="text-center">
                 <p
                   style={{
@@ -213,7 +192,7 @@ export default function StoreQrPage() {
                     color: 'var(--foreground)',
                   }}
                 >
-                  {amountRFL} RFL
+                  {(amountKRW / 1000).toFixed(3)} RFL
                 </p>
                 <p
                   style={{
@@ -222,11 +201,10 @@ export default function StoreQrPage() {
                     marginTop: 4,
                   }}
                 >
-                  ≈ {(amountRFL * 1000).toLocaleString()}원
+                  ≈ {amountKRW.toLocaleString()}원
                 </p>
               </div>
 
-              {/* 상태 표시 */}
               {isPaid ? (
                 <div className="flex items-center gap-2">
                   <CheckCircle size={20} style={{ color: 'var(--success)' }} />

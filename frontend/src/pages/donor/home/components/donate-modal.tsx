@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Card from '@/components/card';
 import Button from '@/components/button/button';
+import { postDonation } from '@/api/donation';
+import { getRegionCodeByAddress } from '@/api/region';
 
 // ---------------------------------------------------------------------------
 // 지역 데이터 상수 (고정값이므로 mockData.ts가 아닌 이 파일에 선언)
@@ -86,6 +89,7 @@ export function DonateModal({ onClose }: DonateModalProps) {
   const [selectedSido, setSelectedSido] = useState('');
   const [selectedSigungu, setSelectedSigungu] = useState('');
   const [amountInput, setAmountInput] = useState('');
+  const queryClient = useQueryClient();
 
   // 파생 값
   const region =
@@ -118,10 +122,29 @@ export function DonateModal({ onClose }: DonateModalProps) {
     setAmountInput(String(amount));
   };
 
-  // 기부 실행 (Mock)
+  const donateMutation = useMutation({
+    mutationFn: async () => {
+      const { regionCode } = await getRegionCodeByAddress(
+        `${selectedSido} ${selectedSigungu}`,
+      );
+      return postDonation({ regionId: regionCode, amount: amountRFL * 1000 });
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['walletBalance'] });
+      const txHash = data.data?.transactionHash;
+      alert(`기부 완료${txHash ? `\ntxHash: ${txHash}` : ''}`);
+      onClose();
+    },
+    onError: (err: unknown) => {
+      const msg =
+        (err as any)?.response?.data?.message ?? '기부에 실패했습니다. 다시 시도해주세요.';
+      alert(msg);
+    },
+  });
+
   const handleDonate = () => {
-    alert('기부가 완료되었습니다!');
-    onClose();
+    if (!canDonate) return;
+    donateMutation.mutate();
   };
 
   return (
@@ -343,10 +366,14 @@ export function DonateModal({ onClose }: DonateModalProps) {
             variant="primary"
             size="md"
             fullWidth
-            disabled={!canDonate}
+            disabled={!canDonate || donateMutation.isPending}
             onClick={handleDonate}
           >
-            {canDonate ? `${amountRFL} RFL 기부하기` : '지역과 금액을 선택해주세요'}
+            {donateMutation.isPending
+              ? '처리 중...'
+              : canDonate
+                ? `${amountRFL} RFL 기부하기`
+                : '지역과 금액을 선택해주세요'}
           </Button>
         </div>
       </div>

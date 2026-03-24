@@ -1,30 +1,29 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { CheckCircle } from 'lucide-react';
 import PageShell from '@/components/page-shell';
 import Card from '@/components/card';
 import Button from '@/components/button/button';
-
-// ---------------------------------------------------------------------------
-// Mock 데이터 (이 파일에 선언)
-// ---------------------------------------------------------------------------
-const MOCK_PAYMENT_RESULT = {
-  merchant: '청년카페 오늘',
-  amountRFL: '9.500 RFL',
-  amountKRW: '9,500원',
-  date: '2026-03-12 18:05',
-  txHash: '0x9ab3...12de',
-};
+import { TxHashViewer } from '@/components/tx-hash-viewer';
+import { ROUTES } from '@/constants/routes';
 
 // ---------------------------------------------------------------------------
 // PaySuccessPage
 // ---------------------------------------------------------------------------
 export default function PaySuccessPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [countdown, setCountdown] = useState(3);
-  const [showTx, setShowTx] = useState(false);
 
-  const paymentData = MOCK_PAYMENT_RESULT;
+  // navigate('/pay/success', { state: { txHash, amount } }) 로 전달받음
+  const { txHash, amount, storeName } = (location.state ?? {}) as {
+    txHash?: string;
+    amount?: number; // KRW
+    storeName?: string;
+  };
+
+  const amountRFL = amount ? (amount / 1000).toFixed(3) : '-';
+  const amountKRW = amount ? amount.toLocaleString() : '-';
 
   // 3초 카운트다운 후 자동 이동
   useEffect(() => {
@@ -32,7 +31,7 @@ export default function PaySuccessPage() {
       setCountdown((prev) => {
         if (prev <= 1) {
           clearInterval(timer);
-          navigate('/app?role=beneficiary');
+          navigate(ROUTES.BENEFICIARY_HOME, { replace: true });
           return 0;
         }
         return prev - 1;
@@ -41,11 +40,6 @@ export default function PaySuccessPage() {
 
     return () => clearInterval(timer);
   }, [navigate]);
-
-  const infoRows = [
-    { label: '가맹점', value: paymentData.merchant },
-    { label: '결제 일시', value: paymentData.date },
-  ];
 
   return (
     <PageShell>
@@ -83,7 +77,7 @@ export default function PaySuccessPage() {
             marginTop: 8,
           }}
         >
-          {paymentData.amountRFL}
+          {amountRFL} RFL
         </p>
 
         {/* 원화 환산 */}
@@ -94,23 +88,18 @@ export default function PaySuccessPage() {
             marginTop: 4,
           }}
         >
-          {paymentData.amountKRW}
+          {amountKRW}원
         </p>
 
         {/* 결제 정보 카드 */}
-        <Card className="w-full mt-6">
-          {infoRows.map((row, idx) => (
+        <Card className="mt-6 w-full">
+          {storeName && (
             <div
-              key={row.label}
               className="flex justify-between py-3"
-              style={
-                idx < infoRows.length - 1
-                  ? { borderBottom: '1px solid var(--border)' }
-                  : undefined
-              }
+              style={{ borderBottom: '1px solid var(--border)' }}
             >
               <span style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>
-                {row.label}
+                가맹점
               </span>
               <span
                 style={{
@@ -119,19 +108,14 @@ export default function PaySuccessPage() {
                   color: 'var(--foreground)',
                 }}
               >
-                {row.value}
+                {storeName}
               </span>
             </div>
-          ))}
-        </Card>
-
-        {/* 검증 정보 토글 카드 */}
-        <Card className="w-full mt-3">
-          <button
-            type="button"
-            className="flex w-full items-center justify-between"
-            onClick={() => setShowTx((prev) => !prev)}
-          >
+          )}
+          <div className="flex justify-between py-3">
+            <span style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>
+              결제 금액
+            </span>
             <span
               style={{
                 fontSize: 'var(--font-body)',
@@ -139,44 +123,17 @@ export default function PaySuccessPage() {
                 color: 'var(--foreground)',
               }}
             >
-              검증 정보 보기
+              {amountRFL} RFL
             </span>
-            <span style={{ fontSize: 'var(--font-caption)', color: 'var(--primary)' }}>
-              {showTx ? '접기' : '펼치기'}
-            </span>
-          </button>
-
-          {showTx && (
-            <div
-              className="mt-3 pt-3"
-              style={{ borderTop: '1px solid var(--border)' }}
-            >
-              <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>
-                txHash
-              </p>
-              <p
-                style={{
-                  fontFamily: 'monospace',
-                  fontSize: 'var(--font-caption)',
-                  color: 'var(--foreground)',
-                  wordBreak: 'break-all',
-                  marginTop: 4,
-                }}
-              >
-                {paymentData.txHash}
-              </p>
-              <p
-                style={{
-                  fontSize: 'var(--font-caption)',
-                  color: 'var(--muted-foreground)',
-                  marginTop: 8,
-                }}
-              >
-                {paymentData.date} (KST)
-              </p>
-            </div>
-          )}
+          </div>
         </Card>
+
+        {/* txHash 검증 카드 */}
+        {txHash && (
+          <div className="mt-3 w-full">
+            <TxHashViewer txHash={txHash} />
+          </div>
+        )}
 
         {/* 홈으로 이동 버튼 (카운트다운) */}
         <Button
@@ -184,7 +141,7 @@ export default function PaySuccessPage() {
           size="md"
           fullWidth
           className="mt-6"
-          onClick={() => navigate('/app?role=beneficiary')}
+          onClick={() => navigate(ROUTES.BENEFICIARY_HOME, { replace: true })}
         >
           홈으로 이동 ({countdown}초)
         </Button>
