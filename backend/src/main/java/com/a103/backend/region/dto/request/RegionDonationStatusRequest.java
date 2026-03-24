@@ -1,4 +1,4 @@
-package com.a103.backend.statistic.dto.request;
+package com.a103.backend.region.dto.request;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;

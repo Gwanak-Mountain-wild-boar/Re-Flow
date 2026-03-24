@@ -1,4 +1,4 @@
-package com.a103.backend.statistic.dto.response;
+package com.a103.backend.region.dto.response;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
