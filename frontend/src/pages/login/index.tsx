@@ -65,35 +65,38 @@ export default function LoginPage() {
   const [errorMessage, setErrorMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-
-    const trimmedEmail = email.trim();
-
-    if (!trimmedEmail || !password) {
-      setErrorMessage('이메일과 비밀번호를 모두 입력해주세요.');
-      return;
-    }
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage('');
+    setIsSubmitting(true);
 
     try {
-      setIsSubmitting(true);
-      setErrorMessage('');
+      const result = await login({ email, password });
 
-      const response = await login({
-        email: trimmedEmail,
-        password,
-      });
+      const accessToken = result.data?.accessToken;
+      const refreshToken = result.data?.refreshToken;
 
-      const accessToken = response.result.accessToken;
-      const role = response.result.role ?? decodeTokenRole(accessToken);
+      if (!accessToken) {
+        setErrorMessage('액세스 토큰이 없습니다.');
+        return;
+      }
+
+      const role = decodeTokenRole(accessToken);
+
+      if (!role) {
+        setErrorMessage('사용자 역할을 확인할 수 없습니다.');
+        return;
+      }
 
       setAuth({
         accessToken,
+        refreshToken: refreshToken ?? null,
         role,
       });
 
-      navigate(role ? ROLE_HOME_ROUTES[role] : ROUTES.LANDING, { replace: true });
+      navigate(ROLE_HOME_ROUTES[role]);
     } catch (error) {
+      console.error('[login page] login error:', error);
       setErrorMessage(getLoginErrorMessage(error));
     } finally {
       setIsSubmitting(false);
