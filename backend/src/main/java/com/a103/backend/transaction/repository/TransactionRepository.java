@@ -96,5 +96,19 @@ public interface TransactionRepository extends JpaRepository<Transaction, Intege
             Pageable pageable
     );
 
+    @Query("""
+                select t
+                from Transaction t
+                where t.senderId = :senderId
+                  and t.transactionType = :transactionType
+                  and (:period is null or t.period = :period)
+            """)
+    Page<Transaction> findHistoryBySenderIdAndTypeAndPeriod(
+            @Param("senderId") Integer senderId,
+            @Param("transactionType") Transaction.TransactionType transactionType,
+            @Param("period") String period,
+            Pageable pageable
+    );
+
 
 }
