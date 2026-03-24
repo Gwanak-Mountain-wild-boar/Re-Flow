@@ -14,4 +14,5 @@ public class PaymentRequest {
     private Long amount;
     private String period;
     private String pinCode;
+    private String paymentId;
 }
