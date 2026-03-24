@@ -9,10 +9,12 @@ export interface AuthResponse<T> {
   isSuccess: boolean;
   message: string;
   result: T;
+  data?: T;
 }
 
 export interface LoginResponse {
   accessToken: string;
+  refreshToken?: string;
   role?: UserRole;
 }
 

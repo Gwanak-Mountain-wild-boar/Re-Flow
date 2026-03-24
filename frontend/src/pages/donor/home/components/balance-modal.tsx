@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { X } from 'lucide-react';
 import Card from '@/components/card';
 import Button from '@/components/button/button';
-import { MOCK_DONOR_STATS } from '@/constants/mockData';
 
 // ---------------------------------------------------------------------------
 // 타입
@@ -19,16 +18,16 @@ const CHARGE_QUICK_AMOUNTS = [10, 30, 50, 100];
 // ---------------------------------------------------------------------------
 interface BalanceModalProps {
   onClose: () => void;
+  balanceRFL: number;
+  balanceKRW: number;
 }
 
 // ---------------------------------------------------------------------------
 // BalanceModal
 // ---------------------------------------------------------------------------
-export function BalanceModal({ onClose }: BalanceModalProps) {
+export function BalanceModal({ onClose, balanceRFL, balanceKRW }: BalanceModalProps) {
   const [activeTab, setActiveTab] = useState<TabType>('charge');
   const [amountInput, setAmountInput] = useState('');
-
-  const stats = MOCK_DONOR_STATS;
 
   // 파생 값
   const rawValue = Number(amountInput.replace(/,/g, '')) || 0;
@@ -38,7 +37,7 @@ export function BalanceModal({ onClose }: BalanceModalProps) {
   // 환불 탭: 원화 입력 → RFL 환산
   const refundKRW = activeTab === 'refund' ? rawValue : 0;
   const refundRFL = (refundKRW / 1000).toFixed(3);
-  const maxRefundKRW = stats.balanceRFL * 1000;
+  const maxRefundKRW = balanceKRW;
 
   const canSubmit = rawValue > 0;
 
@@ -161,10 +160,10 @@ export function BalanceModal({ onClose }: BalanceModalProps) {
                 color: 'var(--foreground)',
               }}
             >
-              {stats.balanceRFL.toFixed(3)} RFL
+              {balanceRFL.toFixed(3)} RFL
             </p>
             <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)', marginTop: 2 }}>
-              ≈ {(stats.balanceRFL * 1000).toLocaleString()}원
+              ≈ {balanceKRW.toLocaleString()}원
             </p>
           </Card>
 

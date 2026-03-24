@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
 
 import PrivateRoutes from './private-routes';
 import RoleRoutes from './role-routes';
@@ -35,8 +35,7 @@ import SettingsPage from '@/pages/settings';
 
 export default function AppRouter() {
   return (
-    <BrowserRouter>
-      <Routes>
+    <Routes>
         <Route path={ROUTES.LANDING} element={<LandingPage />} />
         <Route path={ROUTES.LOGIN} element={<LoginPage />} />
         <Route path={ROUTES.BLOCKCHAIN_VERIFY} element={<BlockchainVerifyPage />} />
@@ -76,7 +75,6 @@ export default function AppRouter() {
             <Route path={ROUTES.ADMIN_DISTRIBUTION} element={<AdminDistributionPage />} />
           </Route>
         </Route>
-      </Routes>
-    </BrowserRouter>
+    </Routes>
   );
 }

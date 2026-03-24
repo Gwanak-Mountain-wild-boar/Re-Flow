@@ -8,6 +8,7 @@ import Card from '@/components/card';
 import Button from '@/components/button/button';
 import BottomNav from '@/components/bottom-nav';
 import { MOCK_DONOR_STATS } from '@/constants/mockData';
+import { useWalletBalance } from '@/hooks/useWalletBalance';
 import { DonateModal } from './components/donate-modal';
 import { BalanceModal } from './components/balance-modal';
 import { DonorStatsPage } from './components/donor-stats';
@@ -29,12 +30,49 @@ export default function DonorHomePage() {
   const year = searchParams.get('year') ?? '';
   const month = searchParams.get('month') ?? '';
 
+  const { data: walletData, isLoading, isError } = useWalletBalance();
+
   // view 분기 — 훅 호출 이후에 조건부 렌더링
   if (view === 'stats') return <DonorStatsPage />;
   if (view === 'month') return <MonthDonationsPage year={year} month={month} />;
   if (view === 'detail') return <DonationDetailPage id={id} />;
 
   const stats = MOCK_DONOR_STATS;
+
+  // -------------------------------------------------------------------------
+  // 에러 상태
+  // -------------------------------------------------------------------------
+  if (isError) {
+    return (
+      <PageShell>
+        <Header title="홈" />
+        <div className="flex flex-col items-center justify-center gap-4" style={{ padding: '80px 16px' }}>
+          <p style={{ fontSize: 'var(--font-body)', color: 'var(--muted-foreground)' }}>
+            데이터를 불러오지 못했습니다.
+          </p>
+          <Button variant="secondary" size="md" onClick={() => window.location.reload()}>
+            다시 시도
+          </Button>
+        </div>
+      </PageShell>
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // 로딩 상태
+  // -------------------------------------------------------------------------
+  if (isLoading) {
+    return (
+      <PageShell>
+        <Header title="홈" />
+        <div className="page-content flex flex-col gap-4">
+          <div className="h-36 animate-pulse rounded-2xl bg-[var(--card)]" />
+          <div className="h-14 animate-pulse rounded-2xl bg-[var(--card)]" />
+          <div className="h-14 animate-pulse rounded-2xl bg-[var(--card)]" />
+        </div>
+      </PageShell>
+    );
+  }
 
   // -------------------------------------------------------------------------
   // 정상 렌더링
@@ -98,30 +136,9 @@ export default function DonorHomePage() {
                   whiteSpace: 'nowrap',
                 }}
               >
-                {stats.balanceRFL.toFixed(3)} RFL
+                {walletData ? walletData.balanceRFL.toFixed(3) : '-'} RFL
               </p>
             </div>
-          </div>
-
-          {/* 구분선 */}
-          <div
-            style={{ borderTop: '1px solid rgba(255, 255, 255, 0.2)', margin: '12px 0' }}
-          />
-
-          {/* 하단: 누적 기부금 */}
-          <div className="flex items-center justify-between">
-            <p style={{ fontSize: 'var(--font-caption)', color: 'rgba(255, 255, 255, 0.7)' }}>
-              누적 기부금
-            </p>
-            <p
-              style={{
-                fontSize: 'var(--font-body)',
-                fontWeight: 'var(--weight-semibold)',
-                color: 'var(--foreground)',
-              }}
-            >
-              {(stats.totalRFL * 1000).toLocaleString()}원
-            </p>
           </div>
         </Card>
 
@@ -184,7 +201,13 @@ export default function DonorHomePage() {
       {/* 기부하기 바텀시트 모달 */}
       {showDonateModal && <DonateModal onClose={() => setShowDonateModal(false)} />}
       {/* 잔액 환불&충전 바텀시트 모달 */}
-      {showBalanceModal && <BalanceModal onClose={() => setShowBalanceModal(false)} />}
+      {showBalanceModal && (
+        <BalanceModal
+          onClose={() => setShowBalanceModal(false)}
+          balanceRFL={walletData?.balanceRFL ?? 0}
+          balanceKRW={walletData?.balanceKRW ?? 0}
+        />
+      )}
     </PageShell>
   );
 }

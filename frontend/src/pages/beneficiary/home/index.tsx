@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { QrCode, Receipt } from 'lucide-react';
 import OnboardingContent from '@/components/onboarding-content';
@@ -7,7 +6,7 @@ import Header from '@/components/header';
 import Card from '@/components/card';
 import Button from '@/components/button/button';
 import BottomNav from '@/components/bottom-nav';
-import { MOCK_BENEFICIARY_STATS } from '@/constants/mockData';
+import { useWalletBalance } from '@/hooks/useWalletBalance';
 import { PaymentHistoryPage } from './components/payment-history';
 
 // ---------------------------------------------------------------------------
@@ -17,16 +16,11 @@ export default function BeneficiaryHomePage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  // 추후 API 연동 시 isLoading / isError 상태를 서버 상태로 교체한다
-  const [isLoading] = useState(false);
-  const [isError] = useState(false);
-
   const view = searchParams.get('view');
+  const { data: walletData, isLoading, isError } = useWalletBalance();
 
   // view 분기 — 훅 호출 이후에 조건부 렌더링
   if (view === 'history') return <PaymentHistoryPage />;
-
-  const stats = MOCK_BENEFICIARY_STATS;
 
   // -------------------------------------------------------------------------
   // 에러 상태
@@ -88,13 +82,13 @@ export default function BeneficiaryHomePage() {
               letterSpacing: '-0.02em',
             }}
           >
-            {stats.balanceRFL.toFixed(3)}{' '}
+            {walletData ? walletData.balanceRFL.toFixed(3) : '-'}{' '}
             <span style={{ fontSize: 'var(--font-h2)', fontWeight: 'var(--weight-semibold)' }}>
               RFL
             </span>
           </p>
           <p style={{ fontSize: 'var(--font-caption)', color: 'rgba(255, 255, 255, 0.6)', marginTop: 4 }}>
-            ≈ {(stats.balanceRFL * 1000).toLocaleString()}원
+            ≈ {walletData ? walletData.balanceKRW.toLocaleString() : '-'}원
           </p>
 
           {/* QR 결제 안내 */}
