@@ -20,7 +20,7 @@ mock 기반 단위 테스트([TEST_GUIDE.md](./TEST_GUIDE.md))와 달리,
 | 항목 | 조건 |
 |---|---|
 | PostgreSQL | 실행 중, `donatedb` DB 생성 완료 |
-| Flyway 마이그레이션 | 백엔드 기동 후 V0~V6 완료 상태 |
+| DB 스키마 | 백엔드 기동 후 최신 스키마 적용 완료 상태 |
 | store_api_test_data.sql | 기주입 완료 (account_id 1, 2, 3 존재) |
 | DQN 모델 | `fds/models/fds_model.weights.h5` 존재 |
 | Python 가상환경 | `fds/.venv` 활성화 상태 |
