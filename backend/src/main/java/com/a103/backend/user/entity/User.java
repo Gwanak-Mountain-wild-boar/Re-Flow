@@ -50,7 +50,7 @@ public class User {
     @Column(name = "pin_code_hash", nullable = false, length = 255)
     private String pinCodeHash;
 
-    @Column(name = "region_code")
+    @Column(name = "region_id")
     private Integer regionCode;
 
     @Column(name = "latitude", precision = 7, scale = 4)
