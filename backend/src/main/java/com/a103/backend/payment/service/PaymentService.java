@@ -5,9 +5,11 @@ import com.a103.backend.account.repository.AccountRepository;
 import com.a103.backend.blockchain.dto.response.SpendTxResponse;
 import com.a103.backend.blockchain.service.BlockchainManagerService;
 import com.a103.backend.common.exception.BusinessException;
+import com.a103.backend.common.util.AfterCommitExecutor;
 import com.a103.backend.payment.dto.redis.PaymentIntentRedisDto;
 import com.a103.backend.payment.dto.request.PaymentRequest;
 import com.a103.backend.payment.dto.response.PaymentResponse;
+import com.a103.backend.statistic.service.StatisticsRedisService;
 import com.a103.backend.transaction.entity.Transaction;
 import com.a103.backend.transaction.repository.TransactionRepository;
 import com.a103.backend.user.entity.User;
@@ -38,6 +40,7 @@ public class PaymentService {
     private final BlockchainManagerService blockchainManagerService;
     private final AllocationQueryService allocationQueryService;
     private final PaymentLockService paymentLockService;
+    private final StatisticsRedisService statisticsRedisService;
 
     // QR 결제 연동용 추가
     private final PaymentIntentRedisService paymentIntentRedisService;
@@ -54,12 +57,14 @@ public class PaymentService {
      * 3) 기존 결제 정책(P1~P4) 검증
      * 4) 온체인 결제
      * 5) DB 저장
-     * 6) QR 결제인 경우 Redis status completed 처리
+     * 6) DB 커밋 이후 통계 Redis 반영
+     * 7) QR 결제인 경우 Redis status completed 처리
      *
      * 주의:
      * - paymentId는 조회 시 삭제하지 않고 TTL로 만료시킨다.
      * - paymentId 기반 중복 execute는 락으로 막는다.
      * - 온체인 성공 후 DB 실패는 치명적이므로 강하게 로그를 남긴다.
+     * - 통계 Redis 반영은 거래 실패로 보지 않으므로 afterCommit 이후 비동기성으로 처리한다.
      */
     public PaymentResponse pay(Authentication authentication, PaymentRequest request, String idempotencyKey) throws Exception {
         Integer beneficiaryId = extractUserId(authentication);
@@ -184,6 +189,24 @@ public class PaymentService {
                         HttpStatus.INTERNAL_SERVER_ERROR
                 );
             }
+
+            /**
+             * 통계 Redis 반영
+             *
+             * PAYMENT는 beneficiary의 regionCode 기준으로 지역 통계를 누적한다.
+             * statistics 테이블이 아니라 Redis 실시간 통계용 key를 증가시키며,
+             * 반드시 DB commit 이후 실행되어야 하므로 afterCommit 훅에서 처리한다.
+             *
+             * 반영 값:
+             * - stats:daily:{yyMMdd}:region:{regionId} 의 token_usage_sum += tokenAmount
+             * - stats:daily:{yyMMdd}:all 의 token_usage_sum += tokenAmount
+             */
+            Integer regionId = beneficiary.getRegionCode();
+            BigDecimal tokenAmount = transaction.getTokenAmount();
+
+            AfterCommitExecutor.run(() ->
+                    statisticsRedisService.increasePaymentUsage(regionId, tokenAmount)
+            );
 
             // QR 결제인 경우에만 completed 처리
             if (paymentIntent != null) {
