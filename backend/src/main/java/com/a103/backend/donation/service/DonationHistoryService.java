@@ -1,6 +1,7 @@
 package com.a103.backend.donation.service;
 
 import com.a103.backend.common.security.JwtTokenProvider;
+import com.a103.backend.donation.dto.response.DonationDetailResponse;
 import com.a103.backend.donation.dto.response.DonationHistoryItem;
 import com.a103.backend.donation.dto.response.DonationHistoryResponse;
 import com.a103.backend.transaction.entity.Transaction;
@@ -45,6 +46,31 @@ public class DonationHistoryService {
                 donationPage.getSize(),
                 donationPage.getTotalElements(),
                 items
+        );
+    }
+
+    public DonationDetailResponse getDonationDetail(String authorizationHeader, Integer donationId) {
+        if (donationId == null || donationId < 1) {
+            throw DonationHistoryException.invalidDonationId();
+        }
+
+        String token = extractToken(authorizationHeader);
+        validateToken(token);
+        Integer userId = jwtTokenProvider.getUserId(token);
+
+        Transaction transaction = transactionRepository.findByTransactionIdAndTransactionTypeAndSenderId(
+                        donationId,
+                        Transaction.TransactionType.DONATION,
+                        userId
+                )
+                .orElseThrow(DonationHistoryException::donationNotFound);
+
+        return new DonationDetailResponse(
+                transaction.getTransactionId(),
+                transaction.getReceiverId(),
+                transaction.getTokenAmount().longValue(),
+                "COMPLETED",
+                transaction.getCreatedAt()
         );
     }
 
