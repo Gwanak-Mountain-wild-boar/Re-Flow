@@ -1,9 +1,11 @@
 package com.a103.backend.statistic.service;
 
-import com.a103.backend.statistic.dto.response.RegionDonationStatusItem;
 import com.a103.backend.statistic.dto.response.RegionDonationDetailResponse;
+import com.a103.backend.statistic.dto.response.RegionDonationStatusItem;
 import com.a103.backend.statistic.dto.response.RegionDonationStatusResponse;
+import com.a103.backend.statistic.dto.response.RegionDonationTrendItem;
 import com.a103.backend.statistic.repository.StatisticsRepository;
+import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -27,12 +29,10 @@ public class StatisticService {
         return new RegionDonationStatusResponse(regions);
     }
 
-    public RegionDonationDetailResponse getRegionDonationDetail(String regionCode, Integer period) {
-        validatePeriod(period);
-
+    public RegionDonationDetailResponse getRegionDonationDetail(String regionCode) {
         Integer regionId = parseRegionCode(regionCode);
         StatisticsRepository.RegionDonationDetailProjection row =
-                statisticsRepository.findRegionDonationDetail(regionId, String.valueOf(period));
+                statisticsRepository.findRegionDonationDetail(regionId);
 
         if (row == null) {
             throw new InvalidStatisticPeriodException("해당 지역 정보를 찾을 수 없습니다.");
@@ -42,9 +42,11 @@ public class StatisticService {
                 String.valueOf(row.getRegionId()),
                 row.getSido(),
                 row.getSigungu(),
-                period,
                 row.getTotalAmount(),
-                row.getBeneficiaryCount()
+                row.getDonationCount(),
+                row.getBeneficiaryCount(),
+                row.getStoreCount(),
+                toTrendItems(statisticsRepository.findRegionDonationTrends(regionId))
         );
     }
 
@@ -55,6 +57,28 @@ public class StatisticService {
                 row.getTotalAmount(),
                 row.getBeneficiaryCount()
         );
+    }
+
+    private List<RegionDonationTrendItem> toTrendItems(List<StatisticsRepository.RegionDonationTrendProjection> rows) {
+        List<RegionDonationTrendItem> items = new ArrayList<>();
+        long cumulativeAmount = 0L;
+        int cumulativeDonationCount = 0;
+        int cumulativeStoreCount = 0;
+
+        for (StatisticsRepository.RegionDonationTrendProjection row : rows) {
+            cumulativeAmount += row.getDonationAmount();
+            cumulativeDonationCount += row.getDonationCount();
+            cumulativeStoreCount = Math.max(cumulativeStoreCount, row.getStoreCount());
+
+            items.add(new RegionDonationTrendItem(
+                    Integer.valueOf(row.getPeriod()),
+                    cumulativeAmount,
+                    cumulativeDonationCount,
+                    cumulativeStoreCount
+            ));
+        }
+
+        return items;
     }
 
     private Integer parseRegionCode(String regionCode) {
