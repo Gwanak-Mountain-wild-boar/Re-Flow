@@ -74,7 +74,7 @@ public class PaymentController {
     }
 
 
-    @GetMapping("/{paymentId}")
+    @GetMapping("status/{paymentId}")
     public ResponseEntity<ApiResponse<PaymentIntentRedisDto>> getPaymentStatus(
             @PathVariable String paymentId
     ) {
