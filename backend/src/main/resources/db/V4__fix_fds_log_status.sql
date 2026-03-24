@@ -8,7 +8,7 @@ CREATE SCHEMA public;
 -- 1. ENUM TYPE 생성
 -- ========================================
 CREATE TYPE account_type AS ENUM ('USER', 'REGION');
-CREATE TYPE account_status AS ENUM ('ACTIVATED', 'DELETED');
+CREATE TYPE account_status AS ENUM ('ACTIVATED', 'BLACKLISTED', 'DELETED');
 
 CREATE TYPE user_role_type AS ENUM (
     'DONOR',
