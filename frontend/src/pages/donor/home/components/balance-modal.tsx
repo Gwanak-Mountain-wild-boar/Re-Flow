@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Card from '@/components/card';
 import Button from '@/components/button/button';
+import { postCharge } from '@/api/charge';
 
 // ---------------------------------------------------------------------------
 // 타입
@@ -28,6 +30,7 @@ interface BalanceModalProps {
 export function BalanceModal({ onClose, balanceRFL, balanceKRW }: BalanceModalProps) {
   const [activeTab, setActiveTab] = useState<TabType>('charge');
   const [amountInput, setAmountInput] = useState('');
+  const queryClient = useQueryClient();
 
   // 파생 값
   const rawValue = Number(amountInput.replace(/,/g, '')) || 0;
@@ -67,14 +70,32 @@ export function BalanceModal({ onClose, balanceRFL, balanceKRW }: BalanceModalPr
     setAmountInput(String(amount));
   };
 
-  // CTA 실행 (Mock)
+  const chargeMutation = useMutation({
+    mutationFn: (amount: number) => postCharge(amount),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['walletBalance'] });
+      alert(`충전 완료\ntxHash: ${data.txHash}`);
+      onClose();
+    },
+    onError: (err: unknown) => {
+      const code = (err as any)?.response?.data?.errorCode ?? 'UNKNOWN';
+      const messages: Record<string, string> = {
+        WALLET_NOT_FOUND: '지갑을 찾을 수 없습니다.',
+        BLOCKCHAIN_TX_FAILED: '블록체인 처리 중 오류가 발생했습니다. 다시 시도해주세요.',
+        IDEMPOTENCY_CONFLICT: '이미 처리된 요청입니다.',
+      };
+      alert(messages[code] ?? '충전에 실패했습니다. 다시 시도해주세요.');
+    },
+  });
+
   const handleSubmit = () => {
     if (activeTab === 'charge') {
-      alert('충전이 완료되었습니다!');
+      chargeMutation.mutate(chargeRFL * 1000); // RFL → KRW
     } else {
+      // 환불은 추후 연결
       alert('환불 신청이 완료되었습니다!');
+      onClose();
     }
-    onClose();
   };
 
   return (
@@ -242,14 +263,16 @@ export function BalanceModal({ onClose, balanceRFL, balanceKRW }: BalanceModalPr
             variant={activeTab === 'charge' ? 'primary' : 'danger'}
             size="lg"
             fullWidth
-            disabled={!canSubmit}
+            disabled={!canSubmit || chargeMutation.isPending}
             onClick={handleSubmit}
           >
-            {canSubmit
-              ? activeTab === 'charge'
-                ? '충전하기'
-                : '환불 신청'
-              : '금액을 입력해주세요'}
+            {chargeMutation.isPending
+              ? '처리 중...'
+              : canSubmit
+                ? activeTab === 'charge'
+                  ? '충전하기'
+                  : '환불 신청'
+                : '금액을 입력해주세요'}
           </Button>
         </div>
       </div>
