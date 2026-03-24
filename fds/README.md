@@ -35,22 +35,24 @@ fds/
 
 ### 가상환경 생성 및 서버 실행
 
+> 아래 명령어는 모두 **`S14P21A103/`** 디렉토리에서 실행합니다.
+
 **Windows (PowerShell)**
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-uvicorn app.main:app --reload
+python -m venv fds/.venv
+fds\.venv\Scripts\Activate.ps1
+pip install -r fds/requirements.txt
+uvicorn --app-dir fds/app main:app --reload
 ```
 
 **Unix / Git Bash**
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload
+python -m venv fds/.venv
+source fds/.venv/bin/activate
+pip install -r fds/requirements.txt
+uvicorn --app-dir fds/app main:app --reload
 ```
 
 서버: http://127.0.0.1:8000 / API 문서: http://127.0.0.1:8000/docs
@@ -58,8 +60,8 @@ uvicorn app.main:app --reload
 ### 환경 변수 설정
 
 ```bash
-cp .env.example .env
-# .env 파일을 열어 DB_URL, MODEL_PATH 실제 값 입력
+cp fds/.env.example fds/.env
+# fds/.env 파일을 열어 DB_URL, MODEL_PATH 실제 값 입력
 ```
 
 ### 모델 재학습 (선택사항)
@@ -68,13 +70,13 @@ cp .env.example .env
 
 ```bash
 # 학습 데이터 생성
-python app/data_generator.py
+python fds/app/data_generator.py
 
 # 모델 학습
-FDS_ENV=local python app/trainer.py
+FDS_ENV=local python fds/app/trainer.py
 
 # 성능 평가
-FDS_ENV=local python app/evaluator.py --model-path models/fds_model.weights.h5
+FDS_ENV=local python fds/app/evaluator.py --model-path fds/models/fds_model.weights.h5
 ```
 
 ---
@@ -144,7 +146,7 @@ Spring 스케줄러에서 아래 순서를 반드시 지켜야 합니다.
 ## 테스트
 
 ```bash
-TF_CPP_MIN_LOG_LEVEL=3 pytest tests/test_main.py -v
+TF_CPP_MIN_LOG_LEVEL=3 pytest fds/tests/test_main.py -v
 ```
 
 모델 파일 및 DB 연결 없이 실행 가능합니다.  
