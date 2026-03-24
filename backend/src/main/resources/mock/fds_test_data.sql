@@ -20,6 +20,50 @@
 
 
 -- ============================================================
+-- 0. FDS 전용 공통 데이터 (지역 계정, 가맹점 계정)
+-- ============================================================
+INSERT INTO accounts (account_id, account_type, status,
+                      encrypted_wallet_key, wallet_address,
+                      created_at, updated_at)
+OVERRIDING SYSTEM VALUE
+VALUES
+    -- FDS 테스트용 지역 계정
+    (60000, 'REGION', 'ACTIVATED',
+     'enc_fds_region_key_60000',
+     '0xFDS0REGION0000000000000000000060000',
+     '2025-06-01 00:00:00', '2025-06-01 00:00:00'),
+
+    -- FDS 테스트용 가맹점 계정
+    (60007, 'USER', 'ACTIVATED',
+     'enc_fds_store_key_60007',
+     '0xFDS0STORE000000000000000000000060007',
+     '2025-06-01 00:00:00', '2025-06-01 00:00:00')
+
+ON CONFLICT (account_id) DO NOTHING;
+
+INSERT INTO regions (region_id, sido, sigungu, beneficiary_count)
+VALUES (60000, '서울특별시', '강남구', 0)
+ON CONFLICT (region_id) DO NOTHING;
+
+INSERT INTO store_categories (category_code, category_name)
+VALUES ('FOOD01', '음식점')
+ON CONFLICT (category_code) DO NOTHING;
+
+INSERT INTO users (user_id, category_code, role_type, name,
+                   email, password_hash, pin_code_hash,
+                   region_id, bank_account)
+OVERRIDING SYSTEM VALUE
+VALUES
+    (60007, 'FOOD01', 'STORE', 'FDS테스트가맹점',
+     'fds_store@test.com',
+     '$2a$10$9pKgetIecdfacBV9dysbye9qMTTLb896jACZYBtUt94tYXamtYTCG',
+     '$2a$10$vl1aX3xWIjaa/XxOFqjlnOk/.SlkFtyRn7gWOssgFmdCklHIME6Yy',
+     60000, '110-000-000001')
+
+ON CONFLICT (user_id) DO NOTHING;
+
+
+-- ============================================================
 -- 1. accounts
 -- ============================================================
 INSERT INTO accounts (account_id, account_type, status,
@@ -73,42 +117,42 @@ VALUES
      'fds_store_conc@test.com',
      '$2a$10$9pKgetIecdfacBV9dysbye9qMTTLb896jACZYBtUt94tYXamtYTCG',
      '$2a$10$vl1aX3xWIjaa/XxOFqjlnOk/.SlkFtyRn7gWOssgFmdCklHIME6Yy',
-     1, NULL),
+     60000, NULL),
 
     -- FAST_DRAIN 시나리오 수혜자
     (60002, NULL, 'BENEFICIARY', 'FDS테스트수혜자2',
      'fds_fast_drain@test.com',
      '$2a$10$9pKgetIecdfacBV9dysbye9qMTTLb896jACZYBtUt94tYXamtYTCG',
      '$2a$10$vl1aX3xWIjaa/XxOFqjlnOk/.SlkFtyRn7gWOssgFmdCklHIME6Yy',
-     1, NULL),
+     60000, NULL),
 
     -- COLLUSION 시나리오 수혜자
     (60003, NULL, 'BENEFICIARY', 'FDS테스트수혜자3',
      'fds_collusion@test.com',
      '$2a$10$9pKgetIecdfacBV9dysbye9qMTTLb896jACZYBtUt94tYXamtYTCG',
      '$2a$10$vl1aX3xWIjaa/XxOFqjlnOk/.SlkFtyRn7gWOssgFmdCklHIME6Yy',
-     1, NULL),
+     60000, NULL),
 
     -- ABNORMAL_FREQUENCY 시나리오 수혜자
     (60004, NULL, 'BENEFICIARY', 'FDS테스트수혜자4',
      'fds_abnorm@test.com',
      '$2a$10$9pKgetIecdfacBV9dysbye9qMTTLb896jACZYBtUt94tYXamtYTCG',
      '$2a$10$vl1aX3xWIjaa/XxOFqjlnOk/.SlkFtyRn7gWOssgFmdCklHIME6Yy',
-     1, NULL),
+     60000, NULL),
 
     -- NORMAL 시나리오 수혜자
     (60005, NULL, 'BENEFICIARY', 'FDS테스트수혜자5',
      'fds_normal@test.com',
      '$2a$10$9pKgetIecdfacBV9dysbye9qMTTLb896jACZYBtUt94tYXamtYTCG',
      '$2a$10$vl1aX3xWIjaa/XxOFqjlnOk/.SlkFtyRn7gWOssgFmdCklHIME6Yy',
-     1, NULL),
+     60000, NULL),
 
     -- NORMAL 시나리오 두 번째 가맹점
     (60006, 'FOOD01', 'STORE', 'FDS테스트가게2',
      'fds_store2@test.com',
      '$2a$10$9pKgetIecdfacBV9dysbye9qMTTLb896jACZYBtUt94tYXamtYTCG',
      '$2a$10$vl1aX3xWIjaa/XxOFqjlnOk/.SlkFtyRn7gWOssgFmdCklHIME6Yy',
-     1, '110-999-888777')
+     60000, '110-999-888777')
 
 ON CONFLICT (user_id) DO NOTHING;
 
@@ -122,28 +166,28 @@ INSERT INTO transactions (transaction_id, sender_id, receiver_id,
                           onchain_tx_hash, idempotency_key, created_at)
 OVERRIDING SYSTEM VALUE
 VALUES
-    -- 지역(1) → user 60001 : 5일 전 지급 (STORE_CONCENTRATION용)
-    (301, 1, 60001,
+    -- 지역(60000) → user 60001 : 5일 전 지급 (STORE_CONCENTRATION용)
+    (301, 60000, 60001,
      'DISTRIBUTION', 50000.000, '202603',
      NULL, 'idem-dist-301-fds', CURRENT_TIMESTAMP - INTERVAL '5 days'),
 
-    -- 지역(1) → user 60002 : 2일 전 지급 (FAST_DRAIN용, days_since_grant≈2)
-    (302, 1, 60002,
+    -- 지역(60000) → user 60002 : 2일 전 지급 (FAST_DRAIN용, days_since_grant≈2)
+    (302, 60000, 60002,
      'DISTRIBUTION', 50000.000, '202603',
      NULL, 'idem-dist-302-fds', CURRENT_TIMESTAMP - INTERVAL '2 days'),
 
-    -- 지역(1) → user 60003 : 2일 전 지급 (COLLUSION용, days_since_grant≈2)
-    (303, 1, 60003,
+    -- 지역(60000) → user 60003 : 2일 전 지급 (COLLUSION용, days_since_grant≈2)
+    (303, 60000, 60003,
      'DISTRIBUTION', 200000.000, '202603',
      NULL, 'idem-dist-303-fds', CURRENT_TIMESTAMP - INTERVAL '2 days'),
 
-    -- 지역(1) → user 60004 : 2시간 전 지급 (ABNORMAL_FREQUENCY용)
-    (304, 1, 60004,
+    -- 지역(60000) → user 60004 : 2시간 전 지급 (ABNORMAL_FREQUENCY용)
+    (304, 60000, 60004,
      'DISTRIBUTION', 50000.000, '202603',
      NULL, 'idem-dist-304-fds', CURRENT_TIMESTAMP - INTERVAL '2 hours'),
 
-    -- 지역(1) → user 60005 : 10일 전 지급 (NORMAL용)
-    (305, 1, 60005,
+    -- 지역(60000) → user 60005 : 10일 전 지급 (NORMAL용)
+    (305, 60000, 60005,
      'DISTRIBUTION', 50000.000, '202603',
      NULL, 'idem-dist-305-fds', CURRENT_TIMESTAMP - INTERVAL '10 days')
 
@@ -155,7 +199,7 @@ ON CONFLICT (transaction_id) DO NOTHING;
 -- ============================================================
 
 -- ----------------------------------------------------------
--- Scenario 1: STORE_CONCENTRATION (user 60001 → store 3)
+-- Scenario 1: STORE_CONCENTRATION (user 60001 → store 60007)
 --   조건: concentration=1.0 ≥ 0.8
 --         used_ratio = 45,000/50,000 = 90% ≥ 70%
 --   예상: REJECTED
@@ -165,20 +209,20 @@ INSERT INTO transactions (transaction_id, sender_id, receiver_id,
                           onchain_tx_hash, idempotency_key, created_at)
 OVERRIDING SYSTEM VALUE
 VALUES
-    (401, 60001, 3, 'PAYMENT', 10000.000, '202603',
+    (401, 60001, 60007, 'PAYMENT', 10000.000, '202603',
      NULL, 'idem-pay-401-fds', '2026-03-05 10:00:00'),
-    (402, 60001, 3, 'PAYMENT', 12000.000, '202603',
+    (402, 60001, 60007, 'PAYMENT', 12000.000, '202603',
      NULL, 'idem-pay-402-fds', '2026-03-10 14:00:00'),
-    (403, 60001, 3, 'PAYMENT', 13000.000, '202603',
+    (403, 60001, 60007, 'PAYMENT', 13000.000, '202603',
      NULL, 'idem-pay-403-fds', '2026-03-15 11:00:00'),
-    (404, 60001, 3, 'PAYMENT', 10000.000, '202603',
+    (404, 60001, 60007, 'PAYMENT', 10000.000, '202603',
      NULL, 'idem-pay-404-fds', '2026-03-19 16:00:00')
 
 ON CONFLICT (transaction_id) DO NOTHING;
 
 
 -- ----------------------------------------------------------
--- Scenario 2: FAST_DRAIN (user 60002 → store 3)
+-- Scenario 2: FAST_DRAIN (user 60002 → store 60007)
 --   조건: used_ratio = 45,000/50,000 = 90% ≥ 80%
 --         days_since_grant ≈ 2 ≤ 3
 --         payments_last_24h = 4 ≥ 4
@@ -189,20 +233,20 @@ INSERT INTO transactions (transaction_id, sender_id, receiver_id,
                           onchain_tx_hash, idempotency_key, created_at)
 OVERRIDING SYSTEM VALUE
 VALUES
-    (405, 60002, 3, 'PAYMENT', 12000.000, '202603',
+    (405, 60002, 60007, 'PAYMENT', 12000.000, '202603',
      NULL, 'idem-pay-405-fds', CURRENT_TIMESTAMP - INTERVAL '22 hours'),
-    (406, 60002, 3, 'PAYMENT', 12000.000, '202603',
+    (406, 60002, 60007, 'PAYMENT', 12000.000, '202603',
      NULL, 'idem-pay-406-fds', CURRENT_TIMESTAMP - INTERVAL '20 hours'),
-    (407, 60002, 3, 'PAYMENT', 12000.000, '202603',
+    (407, 60002, 60007, 'PAYMENT', 12000.000, '202603',
      NULL, 'idem-pay-407-fds', CURRENT_TIMESTAMP - INTERVAL '18 hours'),
-    (408, 60002, 3, 'PAYMENT',  9000.000, '202603',
+    (408, 60002, 60007, 'PAYMENT',  9000.000, '202603',
      NULL, 'idem-pay-408-fds', CURRENT_TIMESTAMP - INTERVAL '16 hours')
 
 ON CONFLICT (transaction_id) DO NOTHING;
 
 
 -- ----------------------------------------------------------
--- Scenario 3: COLLUSION (user 60003 → store 3, 고액 단건)
+-- Scenario 3: COLLUSION (user 60003 → store 60007, 고액 단건)
 --   조건: amount = 150,000 ≥ 100,000
 --         concentration = 1.0 ≥ 0.9
 --         used_ratio = 150,000/200,000 = 75% ≥ 70%
@@ -214,14 +258,14 @@ INSERT INTO transactions (transaction_id, sender_id, receiver_id,
                           onchain_tx_hash, idempotency_key, created_at)
 OVERRIDING SYSTEM VALUE
 VALUES
-    (409, 60003, 3, 'PAYMENT', 150000.000, '202603',
+    (409, 60003, 60007, 'PAYMENT', 150000.000, '202603',
      NULL, 'idem-pay-409-fds', CURRENT_TIMESTAMP - INTERVAL '1 hour')
 
 ON CONFLICT (transaction_id) DO NOTHING;
 
 
 -- ----------------------------------------------------------
--- Scenario 4: ABNORMAL_FREQUENCY (user 60004 → store 3)
+-- Scenario 4: ABNORMAL_FREQUENCY (user 60004 → store 60007)
 --   조건: payments_last_24h = 6 ≥ 6
 --         last_payment_hours_ago ≈ 0.17h ≤ 1h
 --   예상: REJECTED
@@ -231,17 +275,17 @@ INSERT INTO transactions (transaction_id, sender_id, receiver_id,
                           onchain_tx_hash, idempotency_key, created_at)
 OVERRIDING SYSTEM VALUE
 VALUES
-    (410, 60004, 3, 'PAYMENT', 5000.000, '202603',
+    (410, 60004, 60007, 'PAYMENT', 5000.000, '202603',
      NULL, 'idem-pay-410-fds', CURRENT_TIMESTAMP - INTERVAL '50 minutes'),
-    (411, 60004, 3, 'PAYMENT', 5000.000, '202603',
+    (411, 60004, 60007, 'PAYMENT', 5000.000, '202603',
      NULL, 'idem-pay-411-fds', CURRENT_TIMESTAMP - INTERVAL '42 minutes'),
-    (412, 60004, 3, 'PAYMENT', 5000.000, '202603',
+    (412, 60004, 60007, 'PAYMENT', 5000.000, '202603',
      NULL, 'idem-pay-412-fds', CURRENT_TIMESTAMP - INTERVAL '35 minutes'),
-    (413, 60004, 3, 'PAYMENT', 5000.000, '202603',
+    (413, 60004, 60007, 'PAYMENT', 5000.000, '202603',
      NULL, 'idem-pay-413-fds', CURRENT_TIMESTAMP - INTERVAL '27 minutes'),
-    (414, 60004, 3, 'PAYMENT', 5000.000, '202603',
+    (414, 60004, 60007, 'PAYMENT', 5000.000, '202603',
      NULL, 'idem-pay-414-fds', CURRENT_TIMESTAMP - INTERVAL '20 minutes'),
-    (415, 60004, 3, 'PAYMENT', 5000.000, '202603',
+    (415, 60004, 60007, 'PAYMENT', 5000.000, '202603',
      NULL, 'idem-pay-415-fds', CURRENT_TIMESTAMP - INTERVAL '10 minutes')
 
 ON CONFLICT (transaction_id) DO NOTHING;
@@ -258,11 +302,11 @@ INSERT INTO transactions (transaction_id, sender_id, receiver_id,
                           onchain_tx_hash, idempotency_key, created_at)
 OVERRIDING SYSTEM VALUE
 VALUES
-    (416, 60005,     3, 'PAYMENT', 5000.000, '202603',
+    (416, 60005, 60007, 'PAYMENT', 5000.000, '202603',
      NULL, 'idem-pay-416-fds', '2026-03-05 10:00:00'),
     (417, 60005, 60006, 'PAYMENT', 6000.000, '202603',
      NULL, 'idem-pay-417-fds', '2026-03-10 14:00:00'),
-    (418, 60005,     3, 'PAYMENT', 4000.000, '202603',
+    (418, 60005, 60007, 'PAYMENT', 4000.000, '202603',
      NULL, 'idem-pay-418-fds', '2026-03-15 11:00:00'),
     (419, 60005, 60006, 'PAYMENT', 7000.000, '202603',
      NULL, 'idem-pay-419-fds', '2026-03-19 16:00:00')

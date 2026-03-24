@@ -21,11 +21,8 @@ mock 기반 단위 테스트([TEST_GUIDE.md](./TEST_GUIDE.md))와 달리,
 |---|---|
 | PostgreSQL | 실행 중, `donatedb` DB 생성 완료 |
 | DB 스키마 | 백엔드 기동 후 최신 스키마 적용 완료 상태 |
-| store_api_test_data.sql | 기주입 완료 (account_id 1, 2, 3 존재) |
 | DQN 모델 | `fds/models/fds_model.weights.h5` 존재 |
 | Python 가상환경 | `fds/.venv` 활성화 상태 |
-
-> store_api_test_data.sql이 없으면 account_id=1(지역), 3(가맹점)에 대한 FK가 없어 INSERT가 실패합니다.
 
 ---
 
@@ -35,14 +32,12 @@ mock 기반 단위 테스트([TEST_GUIDE.md](./TEST_GUIDE.md))와 달리,
 
 ```bash
 # psql로 직접 실행
-psql -U ssafy -d donatedb -f backend/src/main/resources/mock/store_api_test_data.sql
 psql -U ssafy -d donatedb -f backend/src/main/resources/mock/fds_test_data.sql
 ```
 
 또는 psql 접속 후:
 
 ```sql
-\i backend/src/main/resources/mock/store_api_test_data.sql
 \i backend/src/main/resources/mock/fds_test_data.sql
 ```
 
@@ -50,10 +45,10 @@ psql -U ssafy -d donatedb -f backend/src/main/resources/mock/fds_test_data.sql
 
 ```sql
 SELECT user_id, email, role_type FROM users WHERE user_id >= 60001 ORDER BY user_id;
--- 60001~60006 총 6명 조회되어야 함
+-- 60001~60006 수혜자/가맹점, 60007 가맹점 총 7명 조회되어야 함
 
 SELECT transaction_type, COUNT(*) FROM transactions
-WHERE sender_id >= 60001 OR receiver_id >= 60001
+WHERE sender_id >= 60000 OR receiver_id >= 60000
 GROUP BY transaction_type;
 -- DISTRIBUTION 5건, PAYMENT 19건
 ```
@@ -211,8 +206,9 @@ used_ratio = 해당 period의 PAYMENT 합계 / 해당 period의 DISTRIBUTION 합
 -- 기존 데이터 삭제 후 재주입
 DELETE FROM fds_log WHERE transaction_id BETWEEN 401 AND 419;
 DELETE FROM transactions WHERE transaction_id BETWEEN 301 AND 419;
-DELETE FROM users WHERE user_id BETWEEN 60001 AND 60006;
-DELETE FROM accounts WHERE account_id BETWEEN 60001 AND 60006;
+DELETE FROM users WHERE user_id BETWEEN 60001 AND 60007;
+DELETE FROM regions WHERE region_id = 60000;
+DELETE FROM accounts WHERE account_id BETWEEN 60000 AND 60007;
 
 -- 재주입
 \i backend/src/main/resources/mock/fds_test_data.sql
