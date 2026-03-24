@@ -12,10 +12,14 @@
 """
 
 import os
+import sys
 import math
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Optional
+
+# 어느 디렉토리에서 실행해도 로컬 모듈(dqn_model 등)을 찾을 수 있도록
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from dotenv import load_dotenv
 
