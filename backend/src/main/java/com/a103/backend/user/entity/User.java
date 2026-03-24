@@ -53,12 +53,6 @@ public class User {
     @Column(name = "region_id")
     private Integer regionCode;
 
-    @Column(name = "latitude", precision = 7, scale = 4)
-    private BigDecimal latitude;
-
-    @Column(name = "longitude", precision = 7, scale = 4)
-    private BigDecimal longitude;
-
     public enum RoleType {
         DONOR, BENEFICIARY, STORE
     }
