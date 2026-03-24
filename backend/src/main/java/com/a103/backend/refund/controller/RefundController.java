@@ -14,24 +14,23 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/charges")
+@RequestMapping("/refunds")
 public class RefundController {
 
-    private final RefundService chargeRefundService;
+    private final RefundService refundService;
 
     @Operation(
-            summary = "기부자 충전 환불",
-            description = "기부자가 현금으로 발급받은 토큰(CHARGE)을 환불하고 REFUND 거래를 생성"
+            summary = "기부자 토큰 환불",
+            description = "기부자가 보유 중인 토큰 수량만큼 환불 요청하면 온체인에서 소각 후 REFUND 거래를 생성합니다."
     )
-    @PostMapping("/refund")
+    @PostMapping
     public ResponseEntity<ApiResponse<RefundResponse>> refund(
             @RequestHeader("Idempotency-Key") String idempotencyKey,
             Authentication authentication,
             @RequestBody RefundRequest request
     ) {
         try {
-            RefundResponse response =
-                    chargeRefundService.refundCharge(authentication, request, idempotencyKey);
+            RefundResponse response = refundService.refund(authentication, request, idempotencyKey);
 
             return ResponseEntity.status(HttpStatus.CREATED)
                     .body(ApiResponse.ok(response));
@@ -44,7 +43,7 @@ public class RefundController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(ApiResponse.fail(
                             HttpStatus.INTERNAL_SERVER_ERROR,
-                            "충전 환불 처리 중 서버 오류가 발생했습니다."
+                            "환불 처리 중 서버 오류가 발생했습니다."
                     ));
         }
     }
