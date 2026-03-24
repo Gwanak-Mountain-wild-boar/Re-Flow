@@ -132,25 +132,27 @@ export function SignupRoleCard({ title, description, accent, icon, onClick }: Si
     <button
       type="button"
       onClick={onClick}
-      className="card-base card-interactive w-full rounded-[24px] px-5 py-6 text-left"
+      className="card-base card-interactive w-full rounded-[24px] px-7 py-8 text-left"
       style={{
         background: 'linear-gradient(180deg, rgba(24, 30, 48, 0.98) 0%, rgba(22, 27, 42, 0.98) 100%)',
         borderColor: style.borderColor,
         boxShadow: '0 8px 22px rgba(0, 0, 0, 0.22)',
       }}
     >
-      <div className="flex items-start gap-4">
+      <div className="flex items-center gap-4">
         <div
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl"
-          style={{ background: 'rgba(255,255,255,0.03)', color: style.color }}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ml-2"
+          style={{ background: 'rgba(255, 255, 255, 0.08)', color: style.color }}
         >
-          <Icon size={24} strokeWidth={2.2} />
+          <Icon size={20} strokeWidth={2.2} />
         </div>
-        <div className="min-w-0">
-          <h3 className="mb-2" style={{ fontSize: '20px', fontWeight: 'var(--weight-bold)' }}>
+        <div className="flex flex-1 flex-col gap-1.5 min-w-0">
+          <h3 style={{ fontSize: '18px', fontWeight: 'var(--weight-bold)', color: '#ffffff' }}>
             {title}
           </h3>
-          <p style={{ fontSize: '15px', lineHeight: 1.6, color: '#dce5f8' }}>{description}</p>
+          <p style={{ fontSize: '13px', lineHeight: 1.5, color: '#dce5f8' }}>
+            {description}
+          </p>
         </div>
       </div>
     </button>
