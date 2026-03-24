@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import OnboardingContent from '@/components/onboarding-content';
 import PageShell from '@/components/page-shell';
@@ -7,6 +6,7 @@ import Card from '@/components/card';
 import Button from '@/components/button/button';
 import BottomNav from '@/components/bottom-nav';
 import { MOCK_MERCHANT_STATS } from '@/constants/mockData';
+import { useWalletBalance } from '@/hooks/useWalletBalance';
 
 // ---------------------------------------------------------------------------
 // MerchantHomePage
@@ -14,9 +14,7 @@ import { MOCK_MERCHANT_STATS } from '@/constants/mockData';
 export default function MerchantHomePage() {
   const navigate = useNavigate();
 
-  // 추후 API 연동 시 isLoading / isError 상태를 서버 상태로 교체한다
-  const [isLoading] = useState(false);
-  const [isError] = useState(false);
+  const { data: walletData, isLoading, isError } = useWalletBalance();
 
   const stats = MOCK_MERCHANT_STATS;
 
@@ -81,7 +79,7 @@ export default function MerchantHomePage() {
               letterSpacing: '-0.02em',
             }}
           >
-            {stats.balanceRFL.toFixed(3)}{' '}
+            {walletData ? walletData.balanceRFL.toFixed(3) : '-'}{' '}
             <span style={{ fontSize: 'var(--font-h2)', fontWeight: 'var(--weight-semibold)' }}>
               RFL
             </span>
@@ -89,7 +87,7 @@ export default function MerchantHomePage() {
           <p
             style={{ fontSize: 'var(--font-caption)', color: 'rgba(255, 255, 255, 0.6)', marginTop: 4 }}
           >
-            ≈ {(stats.balanceRFL * 1000).toLocaleString()}원
+            ≈ {walletData ? walletData.balanceKRW.toLocaleString() : '-'}원
           </p>
 
           {/* 구분선 */}
