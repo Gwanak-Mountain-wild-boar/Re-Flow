@@ -138,73 +138,72 @@ def _fetch_payment_features(engine: Engine, period: str) -> list[dict]:
             EXTRACT(HOUR FROM t.created_at)                              AS hour_of_day,
             EXTRACT(DOW FROM t.created_at) - 1                           AS day_of_week,
 
-            -- 수혜자 등록 경과일
+            -- days since beneficiary account was created
             EXTRACT(DAY FROM NOW() - a.created_at)                       AS beneficiary_registered_days,
 
-            -- 이번 달 누적 소비
+            -- cumulative spending this month
             SUM(t2.token_amount) OVER (
                 PARTITION BY t.sender_id
             )                                                             AS total_spent_this_month,
 
-            -- 누적 결제 횟수
+            -- total payment count (all time)
             COUNT(t3.transaction_id) OVER (
                 PARTITION BY t.sender_id
             )                                                             AS payment_count_total,
 
-            -- 평균 결제 금액
+            -- average payment amount this month
             AVG(t2.token_amount) OVER (
                 PARTITION BY t.sender_id
             )                                                             AS avg_payment_amount,
 
-            -- 마지막 결제 경과 시간
+            -- hours since last payment
             EXTRACT(EPOCH FROM (
                 t.created_at - LAG(t.created_at) OVER (
                     PARTITION BY t.sender_id ORDER BY t.created_at
                 )
             )) / 3600                                                     AS last_payment_hours_ago,
 
-            -- 최근 24시간 결제 횟수
+            -- payment count in last 24 hours
             SUM(CASE
                 WHEN t4.created_at >= t.created_at - INTERVAL '24 hours'
                 THEN 1 ELSE 0
             END) OVER (PARTITION BY t.sender_id)                         AS payments_last_24h,
 
-            -- 최근 7일 결제 횟수
+            -- payment count in last 7 days
             SUM(CASE
                 WHEN t4.created_at >= t.created_at - INTERVAL '7 days'
                 THEN 1 ELSE 0
             END) OVER (PARTITION BY t.sender_id)                         AS payments_last_7d,
 
-            -- 최근 30일 결제 횟수
+            -- payment count in last 30 days
             SUM(CASE
                 WHEN t4.created_at >= t.created_at - INTERVAL '30 days'
                 THEN 1 ELSE 0
             END) OVER (PARTITION BY t.sender_id)                         AS payments_last_30d,
 
-            -- 가맹점 집중도: 이번 달 최다 가맹점 비율
+            -- store concentration: ratio of top store to total payments this month
             MAX(store_cnt.cnt) / COUNT(t2.transaction_id) OVER (
                 PARTITION BY t.sender_id
             )                                                             AS store_concentration_ratio,
 
-            -- 최근 30일 고유 가맹점 수
+            -- unique stores visited in last 30 days
             COUNT(DISTINCT t4.receiver_id) OVER (
                 PARTITION BY t.sender_id
             )                                                             AS unique_stores_30d,
 
-            -- 월 지급 토큰 소비 비율 (Allocation.소비양 / Allocation.토큰양)
-            -- 온체인 집계값은 별도 조회 필요 — 현재 transactions 기반 근사값 사용
+            -- monthly allowance usage ratio (approx based on transactions)
             SUM(t2.token_amount) OVER (PARTITION BY t.sender_id)
                 / NULLIF(alloc.monthly_allowance, 0)                     AS monthly_allowance_used_ratio,
 
-            -- 이번 달 지급일(1일)로부터 경과 일수
+            -- days elapsed since the 1st of this month (grant date)
             EXTRACT(DAY FROM t.created_at) - 1                           AS days_since_monthly_grant,
 
-            -- 업종 다양성: 최근 30일 고유 업종 수
+            -- store category diversity: unique categories in last 30 days
             COUNT(DISTINCT sc.category_code) OVER (
                 PARTITION BY t.sender_id
             )                                                             AS store_category_diversity,
 
-            -- 월 지급 총액 (역정규화용)
+            -- monthly allowance total (for denormalization)
             alloc.monthly_allowance
 
         FROM transactions t
@@ -213,30 +212,30 @@ def _fetch_payment_features(engine: Engine, period: str) -> list[dict]:
         JOIN accounts a
             ON a.account_id = u.user_id
 
-        -- 이번 달 동일 수혜자 결제 (total_spent, avg, count)
+        -- same beneficiary payments this month (total_spent, avg, count)
         LEFT JOIN transactions t2
             ON t2.sender_id = t.sender_id
             AND t2.transaction_type = 'PAYMENT'
             AND t2.period = :period
 
-        -- 전체 누적 결제 (payment_count_total)
+        -- all-time payments (payment_count_total)
         LEFT JOIN transactions t3
             ON t3.sender_id = t.sender_id
             AND t3.transaction_type = 'PAYMENT'
 
-        -- 최근 30일 결제 (빈도, 가맹점 다양성)
+        -- last 30 days payments (frequency, store diversity)
         LEFT JOIN transactions t4
             ON t4.sender_id = t.sender_id
             AND t4.transaction_type = 'PAYMENT'
             AND t4.created_at >= t.created_at - INTERVAL '30 days'
 
-        -- 가맹점 업종
+        -- store category
         LEFT JOIN users store_u
             ON store_u.user_id = t.receiver_id
         LEFT JOIN store_categories sc
             ON sc.category_code = store_u.category_code
 
-        -- 가맹점별 건수 (집중도 계산용)
+        -- per-store count this month (for concentration ratio)
         LEFT JOIN (
             SELECT sender_id, COUNT(*) AS cnt
             FROM transactions
@@ -244,7 +243,7 @@ def _fetch_payment_features(engine: Engine, period: str) -> list[dict]:
             GROUP BY sender_id, receiver_id
         ) store_cnt ON store_cnt.sender_id = t.sender_id
 
-        -- 월 지급 총액 근사 (DISTRIBUTION 거래 기준)
+        -- monthly allowance approx (based on DISTRIBUTION transactions)
         LEFT JOIN (
             SELECT receiver_id, SUM(token_amount) AS monthly_allowance
             FROM transactions
