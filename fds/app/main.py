@@ -133,75 +133,75 @@ def _fetch_payment_features(engine: Engine, period: str) -> list[dict]:
     query = text(
         """
         SELECT
-            t.거래_ID                                                    AS transaction_id,
-            t.토큰량                                                      AS amount,
-            EXTRACT(HOUR FROM t.생성일시)                                  AS hour_of_day,
-            EXTRACT(DOW FROM t.생성일시) - 1                               AS day_of_week,
+            t.transaction_id                                              AS transaction_id,
+            t.token_amount                                                AS amount,
+            EXTRACT(HOUR FROM t.created_at)                              AS hour_of_day,
+            EXTRACT(DOW FROM t.created_at) - 1                           AS day_of_week,
 
             -- 수혜자 등록 경과일
-            EXTRACT(DAY FROM NOW() - u.생성일시)                           AS beneficiary_registered_days,
+            EXTRACT(DAY FROM NOW() - a.created_at)                       AS beneficiary_registered_days,
 
             -- 이번 달 누적 소비
-            SUM(t2.토큰량) OVER (
-                PARTITION BY t.송신_소유자_ID
+            SUM(t2.token_amount) OVER (
+                PARTITION BY t.sender_id
             )                                                             AS total_spent_this_month,
 
             -- 누적 결제 횟수
-            COUNT(t3.거래_ID) OVER (
-                PARTITION BY t.송신_소유자_ID
+            COUNT(t3.transaction_id) OVER (
+                PARTITION BY t.sender_id
             )                                                             AS payment_count_total,
 
             -- 평균 결제 금액
-            AVG(t2.토큰량) OVER (
-                PARTITION BY t.송신_소유자_ID
+            AVG(t2.token_amount) OVER (
+                PARTITION BY t.sender_id
             )                                                             AS avg_payment_amount,
 
             -- 마지막 결제 경과 시간
             EXTRACT(EPOCH FROM (
-                t.생성일시 - LAG(t.생성일시) OVER (
-                    PARTITION BY t.송신_소유자_ID ORDER BY t.생성일시
+                t.created_at - LAG(t.created_at) OVER (
+                    PARTITION BY t.sender_id ORDER BY t.created_at
                 )
             )) / 3600                                                     AS last_payment_hours_ago,
 
             -- 최근 24시간 결제 횟수
             SUM(CASE
-                WHEN t4.생성일시 >= t.생성일시 - INTERVAL '24 hours'
+                WHEN t4.created_at >= t.created_at - INTERVAL '24 hours'
                 THEN 1 ELSE 0
-            END) OVER (PARTITION BY t.송신_소유자_ID)                       AS payments_last_24h,
+            END) OVER (PARTITION BY t.sender_id)                         AS payments_last_24h,
 
             -- 최근 7일 결제 횟수
             SUM(CASE
-                WHEN t4.생성일시 >= t.생성일시 - INTERVAL '7 days'
+                WHEN t4.created_at >= t.created_at - INTERVAL '7 days'
                 THEN 1 ELSE 0
-            END) OVER (PARTITION BY t.송신_소유자_ID)                       AS payments_last_7d,
+            END) OVER (PARTITION BY t.sender_id)                         AS payments_last_7d,
 
             -- 최근 30일 결제 횟수
             SUM(CASE
-                WHEN t4.생성일시 >= t.생성일시 - INTERVAL '30 days'
+                WHEN t4.created_at >= t.created_at - INTERVAL '30 days'
                 THEN 1 ELSE 0
-            END) OVER (PARTITION BY t.송신_소유자_ID)                       AS payments_last_30d,
+            END) OVER (PARTITION BY t.sender_id)                         AS payments_last_30d,
 
             -- 가맹점 집중도: 이번 달 최다 가맹점 비율
-            MAX(store_cnt.cnt) / COUNT(t2.거래_ID) OVER (
-                PARTITION BY t.송신_소유자_ID
+            MAX(store_cnt.cnt) / COUNT(t2.transaction_id) OVER (
+                PARTITION BY t.sender_id
             )                                                             AS store_concentration_ratio,
 
             -- 최근 30일 고유 가맹점 수
-            COUNT(DISTINCT t4.수신_소유자_ID) OVER (
-                PARTITION BY t.송신_소유자_ID
+            COUNT(DISTINCT t4.receiver_id) OVER (
+                PARTITION BY t.sender_id
             )                                                             AS unique_stores_30d,
 
             -- 월 지급 토큰 소비 비율 (Allocation.소비양 / Allocation.토큰양)
             -- 온체인 집계값은 별도 조회 필요 — 현재 transactions 기반 근사값 사용
-            SUM(t2.토큰량) OVER (PARTITION BY t.송신_소유자_ID)
+            SUM(t2.token_amount) OVER (PARTITION BY t.sender_id)
                 / NULLIF(alloc.monthly_allowance, 0)                     AS monthly_allowance_used_ratio,
 
             -- 이번 달 지급일(1일)로부터 경과 일수
-            EXTRACT(DAY FROM t.생성일시) - 1                               AS days_since_monthly_grant,
+            EXTRACT(DAY FROM t.created_at) - 1                           AS days_since_monthly_grant,
 
             -- 업종 다양성: 최근 30일 고유 업종 수
-            COUNT(DISTINCT sc.카테고리_코드) OVER (
-                PARTITION BY t.송신_소유자_ID
+            COUNT(DISTINCT sc.category_code) OVER (
+                PARTITION BY t.sender_id
             )                                                             AS store_category_diversity,
 
             -- 월 지급 총액 (역정규화용)
@@ -209,49 +209,51 @@ def _fetch_payment_features(engine: Engine, period: str) -> list[dict]:
 
         FROM transactions t
         JOIN users u
-            ON u.사용자_ID = t.송신_소유자_ID
+            ON u.user_id = t.sender_id
+        JOIN accounts a
+            ON a.account_id = u.user_id
 
         -- 이번 달 동일 수혜자 결제 (total_spent, avg, count)
         LEFT JOIN transactions t2
-            ON t2.송신_소유자_ID = t.송신_소유자_ID
-            AND t2.거래_타입 = 'PAYMENT'
-            AND t2.기간 = :period
+            ON t2.sender_id = t.sender_id
+            AND t2.transaction_type = 'PAYMENT'
+            AND t2.period = :period
 
         -- 전체 누적 결제 (payment_count_total)
         LEFT JOIN transactions t3
-            ON t3.송신_소유자_ID = t.송신_소유자_ID
-            AND t3.거래_타입 = 'PAYMENT'
+            ON t3.sender_id = t.sender_id
+            AND t3.transaction_type = 'PAYMENT'
 
         -- 최근 30일 결제 (빈도, 가맹점 다양성)
         LEFT JOIN transactions t4
-            ON t4.송신_소유자_ID = t.송신_소유자_ID
-            AND t4.거래_타입 = 'PAYMENT'
-            AND t4.생성일시 >= t.생성일시 - INTERVAL '30 days'
+            ON t4.sender_id = t.sender_id
+            AND t4.transaction_type = 'PAYMENT'
+            AND t4.created_at >= t.created_at - INTERVAL '30 days'
 
         -- 가맹점 업종
         LEFT JOIN users store_u
-            ON store_u.사용자_ID = t.수신_소유자_ID
+            ON store_u.user_id = t.receiver_id
         LEFT JOIN store_categories sc
-            ON sc.카테고리_코드 = store_u.카테고리_코드
+            ON sc.category_code = store_u.category_code
 
         -- 가맹점별 건수 (집중도 계산용)
         LEFT JOIN (
-            SELECT 송신_소유자_ID, COUNT(*) AS cnt
+            SELECT sender_id, COUNT(*) AS cnt
             FROM transactions
-            WHERE 거래_타입 = 'PAYMENT' AND 기간 = :period
-            GROUP BY 송신_소유자_ID, 수신_소유자_ID
-        ) store_cnt ON store_cnt.송신_소유자_ID = t.송신_소유자_ID
+            WHERE transaction_type = 'PAYMENT' AND period = :period
+            GROUP BY sender_id, receiver_id
+        ) store_cnt ON store_cnt.sender_id = t.sender_id
 
         -- 월 지급 총액 근사 (DISTRIBUTION 거래 기준)
         LEFT JOIN (
-            SELECT 수신_소유자_ID, SUM(토큰량) AS monthly_allowance
+            SELECT receiver_id, SUM(token_amount) AS monthly_allowance
             FROM transactions
-            WHERE 거래_타입 = 'DISTRIBUTION' AND 기간 = :period
-            GROUP BY 수신_소유자_ID
-        ) alloc ON alloc.수신_소유자_ID = t.송신_소유자_ID
+            WHERE transaction_type = 'DISTRIBUTION' AND period = :period
+            GROUP BY receiver_id
+        ) alloc ON alloc.receiver_id = t.sender_id
 
-        WHERE t.거래_타입 = 'PAYMENT'
-          AND t.기간 = :period
+        WHERE t.transaction_type = 'PAYMENT'
+          AND t.period = :period
     """
     )
 
@@ -319,11 +321,11 @@ def _save_fds_log(engine: Engine, transaction_id: int, action: str) -> None:
 
     upsert = text(
         """
-        INSERT INTO "FDS Log" (거래_ID, 상태, 이상_탐지_완료_시점)
+        INSERT INTO fds_log (transaction_id, status, created_at)
         VALUES (:tx_id, :status, :detected_at)
-        ON CONFLICT (거래_ID) DO UPDATE SET
-            상태 = EXCLUDED.상태,
-            이상_탐지_완료_시점 = EXCLUDED.이상_탐지_완료_시점
+        ON CONFLICT (transaction_id) DO UPDATE SET
+            status = EXCLUDED.status,
+            created_at = EXCLUDED.created_at
     """
     )
 
