@@ -15,7 +15,7 @@ const variantClasses: Record<ButtonVariant, string> = {
   primary:
     'bg-primary-gradient text-white shadow-primary hover:brightness-105 disabled:brightness-75',
   secondary:
-    'border text-white hover:brightness-105 disabled:brightness-75',
+    'border hover:brightness-105 disabled:brightness-75',
   ghost: 'bg-transparent hover:brightness-105',
   danger: 'text-white hover:brightness-105 disabled:brightness-75',
 };
@@ -25,6 +25,7 @@ const variantStyles: Record<ButtonVariant, CSSProperties> = {
   secondary: {
     background: 'var(--btn-secondary-bg)',
     borderColor: 'var(--btn-secondary-border)',
+    color: 'var(--foreground)',
   },
   ghost: {
     background: 'transparent',
@@ -55,7 +56,7 @@ export default function Button({
     <button
       type={type}
       className={cn(
-        'inline-flex items-center justify-center rounded-2xl transition active:scale-[0.99] disabled:cursor-not-allowed',
+        'inline-flex items-center justify-center rounded-[22px] transition active:scale-[0.99] disabled:cursor-not-allowed',
         variantClasses[variant],
         sizeClasses[size],
         fullWidth && 'w-full',
