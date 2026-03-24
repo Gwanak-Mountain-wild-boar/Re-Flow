@@ -26,4 +26,27 @@ public interface UserRepository extends JpaRepository<User, Integer> {
       AND u.regionCode = :regionId
     """)
     List<Integer> findBeneficiaryIdsByRegionId(@Param("regionId") Integer regionId);
+
+    interface RegionCountProjection {
+        Integer getRegionCode();
+        Long getCount();
+    }
+
+    @Query("""
+    select u.regionCode as regionCode, count(u) as count
+    from User u
+    where u.roleType = com.a103.backend.user.entity.User.RoleType.BENEFICIARY
+      and u.regionCode is not null
+    group by u.regionCode
+""")
+    java.util.List<RegionCountProjection> countBeneficiariesGroupedByRegion();
+
+    @Query("""
+    select u.regionCode as regionCode, count(u) as count
+    from User u
+    where u.roleType = com.a103.backend.user.entity.User.RoleType.STORE
+      and u.regionCode is not null
+    group by u.regionCode
+""")
+    java.util.List<RegionCountProjection> countStoresGroupedByRegion();
 }
