@@ -66,7 +66,7 @@ VALUES ('FOOD01', '음식점');
 -- ============================================================
 INSERT INTO users (user_id, category_code, role_type, name,
                    email, password_hash, pin_code_hash,
-                   region_id, latitude, longitude, bank_account)
+                   region_id, bank_account)
 OVERRIDING SYSTEM VALUE
 VALUES
     -- 수혜자
@@ -74,14 +74,14 @@ VALUES
      'beneficiary@test.com',
      '$2a$10$9pKgetIecdfacBV9dysbye9qMTTLb896jACZYBtUt94tYXamtYTCG',
      '$2a$10$vl1aX3xWIjaa/XxOFqjlnOk/.SlkFtyRn7gWOssgFmdCklHIME6Yy',
-     1, 37.51740, 127.04730, NULL),
+     1, NULL),
 
     -- 가맹점
     (3, 'FOOD01', 'STORE', '테스트가게',
      'store@test.com',
      '$2a$10$9pKgetIecdfacBV9dysbye9qMTTLb896jACZYBtUt94tYXamtYTCG',
      '$2a$10$vl1aX3xWIjaa/XxOFqjlnOk/.SlkFtyRn7gWOssgFmdCklHIME6Yy',
-     1, 37.51750, 127.04750, '110-123-456789');
+     1, '110-123-456789');
 
 
 -- ============================================================
