@@ -21,7 +21,6 @@ import java.util.Set;
 @Service
 @RequiredArgsConstructor
 public class StatisticsRedisService {
-
     private static final DateTimeFormatter DAY_FORMATTER = DateTimeFormatter.ofPattern("yyMMdd");
 
     private static final String DONATION_SUM = "donation_sum";
@@ -32,36 +31,33 @@ public class StatisticsRedisService {
     private final StringRedisTemplate stringRedisTemplate;
 
     public void increaseDonation(Integer regionId, long amount) {
-        String key = buildTodayKey(regionId);
-
         try {
-            HashOperations<String, Object, Object> ops = stringRedisTemplate.opsForHash();
-            ops.increment(key, DONATION_SUM, amount);
-            ops.increment(key, DONATION_COUNT, 1L);
-            ops.put(key, UPDATED_AT, String.valueOf(System.currentTimeMillis()));
-            stringRedisTemplate.expire(key, Duration.ofDays(3));
+            incrementRegionDonation(regionId, amount);
+            incrementAllDonation(amount);
         } catch (Exception e) {
             log.error("Redis donation statistics update failed. regionId={}, amount={}", regionId, amount, e);
         }
     }
 
     public void increasePaymentUsage(Integer regionId, BigDecimal amount) {
-        String key = buildTodayKey(regionId);
-
         try {
-            HashOperations<String, Object, Object> ops = stringRedisTemplate.opsForHash();
-            ops.increment(key, TOKEN_USAGE_SUM, amount.doubleValue());
-            ops.put(key, UPDATED_AT, String.valueOf(System.currentTimeMillis()));
-            stringRedisTemplate.expire(key, Duration.ofDays(3));
+            incrementRegionPayment(regionId, amount);
+            incrementAllPayment(amount);
         } catch (Exception e) {
             log.error("Redis payment statistics update failed. regionId={}, amount={}", regionId, amount, e);
         }
     }
 
     public DailyStatisticsRedisDto getDailyStats(String statDay, Integer regionId) {
-        String key = buildKey(statDay, regionId);
+        String key = buildRegionKey(statDay, regionId);
         Map<Object, Object> entries = stringRedisTemplate.opsForHash().entries(key);
         return toDto(statDay, regionId, entries);
+    }
+
+    public DailyStatisticsRedisDto getDailyAllStats(String statDay) {
+        String key = buildAllKey(statDay);
+        Map<Object, Object> entries = stringRedisTemplate.opsForHash().entries(key);
+        return toDto(statDay, null, entries);
     }
 
     public Map<Integer, DailyStatisticsRedisDto> getAllDailyStats(String statDay) {
@@ -78,21 +74,71 @@ public class StatisticsRedisService {
             Map<Object, Object> entries = stringRedisTemplate.opsForHash().entries(key);
             result.put(regionId, toDto(statDay, regionId, entries));
         }
-
         return result;
     }
 
     public void deleteDailyStats(String statDay, Integer regionId) {
-        stringRedisTemplate.delete(buildKey(statDay, regionId));
+        stringRedisTemplate.delete(buildRegionKey(statDay, regionId));
     }
 
-    private String buildTodayKey(Integer regionId) {
+    public void deleteDailyAllStats(String statDay) {
+        stringRedisTemplate.delete(buildAllKey(statDay));
+    }
+
+    private void incrementRegionDonation(Integer regionId, long amount) {
+        String key = buildTodayRegionKey(regionId);
+        HashOperations<String, Object, Object> ops = stringRedisTemplate.opsForHash();
+
+        ops.increment(key, DONATION_SUM, amount);
+        ops.increment(key, DONATION_COUNT, 1L);
+        ops.put(key, UPDATED_AT, String.valueOf(System.currentTimeMillis()));
+        stringRedisTemplate.expire(key, Duration.ofDays(3));
+    }
+
+    private void incrementAllDonation(long amount) {
+        String key = buildTodayAllKey();
+        HashOperations<String, Object, Object> ops = stringRedisTemplate.opsForHash();
+
+        ops.increment(key, DONATION_SUM, amount);
+        ops.increment(key, DONATION_COUNT, 1L);
+        ops.put(key, UPDATED_AT, String.valueOf(System.currentTimeMillis()));
+        stringRedisTemplate.expire(key, Duration.ofDays(3));
+    }
+
+    private void incrementRegionPayment(Integer regionId, BigDecimal amount) {
+        String key = buildTodayRegionKey(regionId);
+        HashOperations<String, Object, Object> ops = stringRedisTemplate.opsForHash();
+
+        ops.increment(key, TOKEN_USAGE_SUM, amount.doubleValue());
+        ops.put(key, UPDATED_AT, String.valueOf(System.currentTimeMillis()));
+        stringRedisTemplate.expire(key, Duration.ofDays(3));
+    }
+
+    private void incrementAllPayment(BigDecimal amount) {
+        String key = buildTodayAllKey();
+        HashOperations<String, Object, Object> ops = stringRedisTemplate.opsForHash();
+
+        ops.increment(key, TOKEN_USAGE_SUM, amount.doubleValue());
+        ops.put(key, UPDATED_AT, String.valueOf(System.currentTimeMillis()));
+        stringRedisTemplate.expire(key, Duration.ofDays(3));
+    }
+
+    private String buildTodayRegionKey(Integer regionId) {
         String statDay = LocalDate.now(ZoneId.of("Asia/Seoul")).format(DAY_FORMATTER);
-        return buildKey(statDay, regionId);
+        return buildRegionKey(statDay, regionId);
     }
 
-    private String buildKey(String statDay, Integer regionId) {
+    private String buildTodayAllKey() {
+        String statDay = LocalDate.now(ZoneId.of("Asia/Seoul")).format(DAY_FORMATTER);
+        return buildAllKey(statDay);
+    }
+
+    private String buildRegionKey(String statDay, Integer regionId) {
         return "stats:daily:" + statDay + ":region:" + regionId;
+    }
+
+    private String buildAllKey(String statDay) {
+        return "stats:daily:" + statDay + ":all";
     }
 
     private DailyStatisticsRedisDto toDto(String statDay, Integer regionId, Map<Object, Object> entries) {

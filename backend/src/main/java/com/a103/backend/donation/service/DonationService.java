@@ -6,21 +6,22 @@ import com.a103.backend.blockchain.dto.request.DonateRequest;
 import com.a103.backend.blockchain.dto.response.DonateTxResponse;
 import com.a103.backend.blockchain.service.BlockchainManagerService;
 import com.a103.backend.common.exception.BusinessException;
+import com.a103.backend.common.util.AfterCommitExecutor;
+import com.a103.backend.statistic.service.StatisticsRedisService;
 import com.a103.backend.transaction.entity.Transaction;
 import com.a103.backend.transaction.repository.TransactionRepository;
 import com.a103.backend.user.entity.User;
 import com.a103.backend.user.repository.UserRepository;
 import jakarta.transaction.Transactional;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
-
-import java.math.BigDecimal;
-import java.math.BigInteger;
-import java.time.YearMonth;
-import java.time.format.DateTimeFormatter;
 
 @Slf4j
 @Service
@@ -33,6 +34,7 @@ public class DonationService {
     private final TransactionRepository transactionRepository;
     private final BlockchainManagerService blockchainManagerService;
     private final DonationLockService donationLockService;
+    private final StatisticsRedisService statisticsRedisService;
 
     public DonateTxResponse donate(
             Authentication authentication,
@@ -92,8 +94,9 @@ public class DonationService {
                     donationAmount
             );
 
+            Transaction savedTransaction;
             try {
-                saveDonationTransaction(
+                savedTransaction = saveDonationTransaction(
                         donorId,
                         regionId,
                         donationAmount,
@@ -118,6 +121,13 @@ public class DonationService {
                         HttpStatus.INTERNAL_SERVER_ERROR
                 );
             }
+
+            AfterCommitExecutor.run(() ->
+                    statisticsRedisService.increaseDonation(
+                            regionId,
+                            savedTransaction.getTokenAmount().longValue()
+                    )
+            );
 
             return txResult;
 
@@ -261,7 +271,7 @@ public class DonationService {
         return response;
     }
 
-    private void saveDonationTransaction(
+    private Transaction saveDonationTransaction(
             Integer donorId,
             Integer regionId,
             BigInteger amount,
@@ -278,7 +288,7 @@ public class DonationService {
                 .idempotencyKey(idempotencyKey)
                 .build();
 
-        transactionRepository.save(transaction);
+        return transactionRepository.save(transaction);
     }
 
     private String currentPeriod() {

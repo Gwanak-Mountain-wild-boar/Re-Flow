@@ -63,40 +63,65 @@ public interface StatisticsRepository extends JpaRepository<Statistics, String> 
 
     Optional<Statistics> findByStatDayAndRegionId(String statDay, Integer regionId);
 
-    List<Statistics> findAllByPeriod(String period);
-
-    List<Statistics> findAllByPeriodAndRegionId(String period, Integer regionId);
-
     @Query("""
         select coalesce(sum(s.donationSum), 0)
         from Statistics s
         where s.period = :period
-          and (:regionId is null or s.regionId = :regionId)
+          and s.regionId = :regionId
     """)
-    Long sumDonationSumByPeriod(String period, Integer regionId);
+    Long sumDonationSumByPeriodAndRegionId(String period, Integer regionId);
 
     @Query("""
         select coalesce(sum(s.donationCount), 0)
         from Statistics s
         where s.period = :period
-          and (:regionId is null or s.regionId = :regionId)
+          and s.regionId = :regionId
     """)
-    Integer sumDonationCountByPeriod(String period, Integer regionId);
+    Integer sumDonationCountByPeriodAndRegionId(String period, Integer regionId);
 
     @Query("""
         select coalesce(sum(s.tokenUsageSum), 0)
         from Statistics s
         where s.period = :period
-          and (:regionId is null or s.regionId = :regionId)
+          and s.regionId = :regionId
     """)
-    BigDecimal sumTokenUsageSumByPeriod(String period, Integer regionId);
+    BigDecimal sumTokenUsageSumByPeriodAndRegionId(String period, Integer regionId);
+
+    @Query("""
+        select coalesce(sum(s.donationSum), 0)
+        from Statistics s
+        where s.period = :period
+    """)
+    Long sumDonationSumByPeriod(String period);
+
+    @Query("""
+        select coalesce(sum(s.donationCount), 0)
+        from Statistics s
+        where s.period = :period
+    """)
+    Integer sumDonationCountByPeriod(String period);
+
+    @Query("""
+        select coalesce(sum(s.tokenUsageSum), 0)
+        from Statistics s
+        where s.period = :period
+    """)
+    BigDecimal sumTokenUsageSumByPeriod(String period);
 
     @Query("""
         select s
         from Statistics s
         where s.period = :period
-          and (:regionId is null or s.regionId = :regionId)
+          and s.regionId = :regionId
         order by s.statDay desc
     """)
-    List<Statistics> findLatestSnapshotCandidates(String period, Integer regionId);
+    List<Statistics> findLatestRegionSnapshots(String period, Integer regionId);
+
+    @Query("""
+        select s
+        from Statistics s
+        where s.period = :period
+        order by s.statDay desc
+    """)
+    List<Statistics> findLatestAllSnapshots(String period);
 }

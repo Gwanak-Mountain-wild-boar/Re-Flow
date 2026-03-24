@@ -8,20 +8,28 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/statistics")
+@RequestMapping("/api/statistics")
 @RequiredArgsConstructor
 public class StatisticsController {
 
     private final StatisticsQueryService statisticsQueryService;
 
-    @GetMapping("/monthly")
-    public ResponseEntity<ApiResponse<MonthlyStatisticsResponse>> getMonthlyStatistics(
+    @GetMapping("/monthly/region")
+    public ResponseEntity<ApiResponse<MonthlyStatisticsResponse>> getMonthlyRegionStatistics(
             @RequestParam String period,
-            @RequestParam(required = false) Integer regionId
+            @RequestParam Integer regionId
     ) {
-        MonthlyStatisticsResponse response =
-                statisticsQueryService.getMonthlyStatistics(period, regionId);
+        return ResponseEntity.ok(
+                ApiResponse.ok(statisticsQueryService.getMonthlyRegionStatistics(period, regionId))
+        );
+    }
 
-        return ResponseEntity.ok(ApiResponse.ok(response));
+    @GetMapping("/monthly/all")
+    public ResponseEntity<ApiResponse<MonthlyStatisticsResponse>> getMonthlyAllStatistics(
+            @RequestParam String period
+    ) {
+        return ResponseEntity.ok(
+                ApiResponse.ok(statisticsQueryService.getMonthlyAllStatistics(period))
+        );
     }
 }
