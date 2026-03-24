@@ -53,7 +53,7 @@ const decodeTokenRole = (accessToken: string): DecodedResult => {
 
 const getLoginErrorMessage = (error: unknown) => {
   if (!axios.isAxiosError<LoginErrorResponse>(error)) {
-    return '로그인 중 오류가 발생했습니다.';
+    return '로그인 중 문제가 발생했습니다.';
   }
 
   if (error.response?.data.message) {
@@ -61,10 +61,10 @@ const getLoginErrorMessage = (error: unknown) => {
   }
 
   if (error.code === 'ERR_NETWORK') {
-    return '백엔드 서버에 연결할 수 없습니다. 서버 실행 상태와 API 주소를 확인해주세요.';
+    return '네트워크 연결을 확인한 뒤 다시 시도해주세요.';
   }
 
-  return '로그인 중 오류가 발생했습니다.';
+  return '로그인 중 문제가 발생했습니다.';
 };
 
 export default function LoginPage() {
@@ -75,8 +75,8 @@ export default function LoginPage() {
   const [errorMessage, setErrorMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
     setErrorMessage('');
     setIsSubmitting(true);
 
@@ -87,14 +87,14 @@ export default function LoginPage() {
       const refreshToken = result.data?.refreshToken;
 
       if (!accessToken) {
-        setErrorMessage('액세스 토큰이 없습니다.');
+        setErrorMessage('로그인 정보를 확인할 수 없습니다.');
         return;
       }
 
       const { role, userId } = decodeTokenRole(accessToken);
 
       if (!role) {
-        setErrorMessage('사용자 역할을 확인할 수 없습니다.');
+        setErrorMessage('사용자 권한 정보를 확인할 수 없습니다.');
         return;
       }
 
@@ -119,105 +119,135 @@ export default function LoginPage() {
       <div className="app-screen">
         <Header title="로그인" onBack={() => navigate(-1)} />
 
-        <main className="mx-auto flex min-h-[calc(100vh-56px)] max-w-md flex-col px-6 pb-16 pt-14">
-          <div className="mb-16 flex flex-col items-center gap-3">
-            <div className="flex items-center gap-2" style={{ color: 'var(--primary-strong)' }}>
-              <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#1f4fa3] bg-[#0d1a33] text-xl font-bold">
-                R
-              </div>
-              <div className="flex flex-col">
-                <span
-                  className="text-gradient"
-                  style={{ fontSize: '28px', fontWeight: 'var(--weight-bold)', lineHeight: 1 }}
-                >
-                  Re:Flow
-                </span>
-                <span
+        <main className="mx-auto min-h-[calc(100vh-56px)] max-w-[430px] px-7 pb-16 pt-10">
+          <div className="flex flex-col items-center">
+            <div
+              className="flex h-[138px] w-[138px] items-center justify-center rounded-[28px]"
+              style={{
+                background:
+                  'radial-gradient(circle at 50% 24%, rgba(227, 244, 255, 0.96) 0%, rgba(245, 232, 239, 0.94) 54%, rgba(243, 220, 205, 0.72) 100%)',
+                boxShadow: '0 18px 34px rgba(214, 147, 187, 0.16)',
+              }}
+            >
+              <div className="text-center">
+                <div
                   style={{
-                    marginTop: 4,
-                    fontSize: '11px',
-                    color: 'var(--muted-foreground)',
-                    fontWeight: 'var(--weight-medium)',
+                    fontSize: '42px',
+                    lineHeight: 1,
+                    marginBottom: 10,
                   }}
                 >
-                  기부와 사용 흐름을 투명하게 연결하는 플랫폼
-                </span>
+                  🐰
+                </div>
+                <div
+                  style={{
+                    fontSize: '29px',
+                    fontWeight: 'var(--weight-bold)',
+                    letterSpacing: '-0.04em',
+                  }}
+                  className="text-gradient"
+                >
+                  Re:Flow
+                </div>
+                <p
+                  style={{
+                    margin: '4px 0 0',
+                    fontSize: '9px',
+                    color: '#64708d',
+                    fontWeight: 'var(--weight-semibold)',
+                    letterSpacing: '0.08em',
+                  }}
+                >
+                  BLOCKCHAIN SERVICE
+                </p>
               </div>
             </div>
           </div>
 
-          <form className="flex flex-1 flex-col" onSubmit={handleSubmit}>
-            <div className="space-y-7">
+          <form className="mt-16 flex flex-col gap-10" onSubmit={handleSubmit}>
+            <div className="space-y-9">
               <div>
-                <div
+                <label
+                  htmlFor="login-email"
                   style={{
-                    marginBottom: 10,
-                    fontSize: 'var(--font-body)',
-                    fontWeight: 'var(--weight-semibold)',
-                    color: '#ffffff',
+                    display: 'block',
+                    marginBottom: 14,
+                    fontSize: '17px',
+                    fontWeight: 'var(--weight-medium)',
+                    color: 'var(--foreground)',
                   }}
                 >
                   이메일
-                </div>
+                </label>
                 <div className="relative">
                   <Input
+                    id="login-email"
                     type="email"
                     name="email"
                     autoComplete="email"
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
-                    placeholder="이메일을 입력해주세요"
+                    placeholder="이메일을 입력하세요"
+                    className="h-[62px] rounded-[22px] border-[var(--input-border)] pl-14 pr-5 text-[17px]"
                   />
                 </div>
               </div>
 
               <div>
-                <div
+                <label
+                  htmlFor="login-password"
                   style={{
-                    marginBottom: 10,
-                    fontSize: 'var(--font-body)',
-                    fontWeight: 'var(--weight-semibold)',
-                    color: '#ffffff',
+                    display: 'block',
+                    marginBottom: 14,
+                    fontSize: '17px',
+                    fontWeight: 'var(--weight-medium)',
+                    color: 'var(--foreground)',
                   }}
                 >
                   비밀번호
-                </div>
+                </label>
                 <div className="relative">
                   <Input
+                    id="login-password"
                     type="password"
                     name="password"
                     autoComplete="current-password"
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
-                    placeholder="비밀번호를 입력해주세요"
+                    placeholder="비밀번호를 입력하세요"
                     errorMessage={errorMessage || undefined}
+                    className="h-[62px] rounded-[22px] border-[var(--input-border)] pl-14 pr-5 text-[17px]"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="mt-10">
-              <Button type="submit" size="lg" fullWidth disabled={isSubmitting}>
+            <div>
+              <Button
+                type="submit"
+                size="lg"
+                fullWidth
+                disabled={isSubmitting}
+                className="h-[72px] rounded-[24px] text-[20px] font-bold shadow-[0_16px_28px_rgba(214,147,187,0.26)]"
+                style={{
+                  background: 'linear-gradient(90deg, #cf8ab2 0%, #d391ba 100%)',
+                }}
+              >
                 {isSubmitting ? '로그인 중...' : '로그인'}
               </Button>
             </div>
 
-            <div className="mt-7 text-center">
-              <span
-                style={{
-                  fontSize: 'var(--font-body)',
-                  color: '#d1d6e6',
-                }}
-              >
-                아직 계정이 없으신가요?{' '}
+            <div className="text-center">
+              <span style={{ fontSize: '17px', color: 'var(--muted-foreground)' }}>
+                계정이 없으신가요?{' '}
               </span>
               <button
                 type="button"
                 onClick={() => navigate(ROUTES.SIGNUP_ROLE)}
                 style={{
-                  fontSize: 'var(--font-body)',
-                  color: 'var(--primary-strong)',
-                  fontWeight: 'var(--weight-semibold)',
+                  fontSize: '17px',
+                  color: 'var(--primary)',
+                  fontWeight: 'var(--weight-bold)',
                 }}
               >
                 회원가입
