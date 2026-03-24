@@ -12,7 +12,7 @@ export default function HomePage() {
       <main className="page-content">
         <Section
           title="내 기부 통계"
-          description="기부, 발행, 소각 흐름을 한눈에 확인하세요."
+          description="기부, 발행, 토큰 사용의 흐름을 한눈에 확인하세요."
         />
 
         <div className="space-y-3">

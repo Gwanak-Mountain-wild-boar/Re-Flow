@@ -39,7 +39,7 @@ export default function OnboardingPage() {
             marginBottom: 32,
           }}
         >
-          기부 → 바우처 발행 → 가맹점 사용 → 정산·소각까지 흐름을 투명하게 확인하세요
+          기부 → 바우처 발행 → 가맹점 사용 → 정산까지 흐름을 투명하게 확인하세요
         </p>
 
         {/* 공통 하단 콘텐츠 */}
