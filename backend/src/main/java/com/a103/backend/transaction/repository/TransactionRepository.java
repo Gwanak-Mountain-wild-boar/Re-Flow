@@ -76,6 +76,12 @@ public interface TransactionRepository extends JpaRepository<Transaction, Intege
             Transaction.TransactionType transactionType
     );
 
+    Optional<Transaction> findByTransactionIdAndTransactionTypeAndSenderId(
+            Integer transactionId,
+            Transaction.TransactionType transactionType,
+            Integer senderId
+    );
+
     boolean existsBySenderIdAndReceiverIdAndTokenAmountAndPeriodAndTransactionType(
             Integer senderId,
             Integer receiverId,

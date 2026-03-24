@@ -26,4 +26,11 @@ public class DonationHistoryException extends RuntimeException {
     public static DonationHistoryException invalidPageRequest() {
         return new DonationHistoryException("INVALID_PAGE_REQUEST", "page와 size는 0 이상이어야 합니다.", HttpStatus.BAD_REQUEST);
     }
+    public static DonationHistoryException invalidDonationId() {
+        return new DonationHistoryException("INVALID_DONATION_ID", "donationId must be greater than or equal to 1.", HttpStatus.BAD_REQUEST);
+    }
+
+    public static DonationHistoryException donationNotFound() {
+        return new DonationHistoryException("DONATION_NOT_FOUND", "Donation detail could not be found.", HttpStatus.BAD_REQUEST);
+    }
 }
