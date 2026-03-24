@@ -17,6 +17,10 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Optional
 
+from dotenv import load_dotenv
+
+load_dotenv()
+
 import numpy as np
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
@@ -131,11 +135,11 @@ def _fetch_payment_features(engine: Engine, period: str) -> list[dict]:
         SELECT
             t.거래_ID                                                    AS transaction_id,
             t.토큰량                                                      AS amount,
-            HOUR(t.생성일시)                                               AS hour_of_day,
-            DAYOFWEEK(t.생성일시) - 2                                      AS day_of_week,
+            EXTRACT(HOUR FROM t.생성일시)                                  AS hour_of_day,
+            EXTRACT(DOW FROM t.생성일시) - 1                               AS day_of_week,
 
             -- 수혜자 등록 경과일
-            DATEDIFF(NOW(), u.생성일시)                                     AS beneficiary_registered_days,
+            EXTRACT(DAY FROM NOW() - u.생성일시)                           AS beneficiary_registered_days,
 
             -- 이번 달 누적 소비
             SUM(t2.토큰량) OVER (
@@ -153,29 +157,27 @@ def _fetch_payment_features(engine: Engine, period: str) -> list[dict]:
             )                                                             AS avg_payment_amount,
 
             -- 마지막 결제 경과 시간
-            TIMESTAMPDIFF(
-                HOUR,
-                LAG(t.생성일시) OVER (
+            EXTRACT(EPOCH FROM (
+                t.생성일시 - LAG(t.생성일시) OVER (
                     PARTITION BY t.송신_소유자_ID ORDER BY t.생성일시
-                ),
-                t.생성일시
-            )                                                             AS last_payment_hours_ago,
+                )
+            )) / 3600                                                     AS last_payment_hours_ago,
 
             -- 최근 24시간 결제 횟수
             SUM(CASE
-                WHEN t4.생성일시 >= DATE_SUB(t.생성일시, INTERVAL 24 HOUR)
+                WHEN t4.생성일시 >= t.생성일시 - INTERVAL '24 hours'
                 THEN 1 ELSE 0
             END) OVER (PARTITION BY t.송신_소유자_ID)                       AS payments_last_24h,
 
             -- 최근 7일 결제 횟수
             SUM(CASE
-                WHEN t4.생성일시 >= DATE_SUB(t.생성일시, INTERVAL 7 DAY)
+                WHEN t4.생성일시 >= t.생성일시 - INTERVAL '7 days'
                 THEN 1 ELSE 0
             END) OVER (PARTITION BY t.송신_소유자_ID)                       AS payments_last_7d,
 
             -- 최근 30일 결제 횟수
             SUM(CASE
-                WHEN t4.생성일시 >= DATE_SUB(t.생성일시, INTERVAL 30 DAY)
+                WHEN t4.생성일시 >= t.생성일시 - INTERVAL '30 days'
                 THEN 1 ELSE 0
             END) OVER (PARTITION BY t.송신_소유자_ID)                       AS payments_last_30d,
 
@@ -195,7 +197,7 @@ def _fetch_payment_features(engine: Engine, period: str) -> list[dict]:
                 / NULLIF(alloc.monthly_allowance, 0)                     AS monthly_allowance_used_ratio,
 
             -- 이번 달 지급일(1일)로부터 경과 일수
-            DAY(t.생성일시) - 1                                             AS days_since_monthly_grant,
+            EXTRACT(DAY FROM t.생성일시) - 1                               AS days_since_monthly_grant,
 
             -- 업종 다양성: 최근 30일 고유 업종 수
             COUNT(DISTINCT sc.카테고리_코드) OVER (
@@ -224,7 +226,7 @@ def _fetch_payment_features(engine: Engine, period: str) -> list[dict]:
         LEFT JOIN transactions t4
             ON t4.송신_소유자_ID = t.송신_소유자_ID
             AND t4.거래_타입 = 'PAYMENT'
-            AND t4.생성일시 >= DATE_SUB(t.생성일시, INTERVAL 30 DAY)
+            AND t4.생성일시 >= t.생성일시 - INTERVAL '30 days'
 
         -- 가맹점 업종
         LEFT JOIN users store_u
@@ -317,11 +319,11 @@ def _save_fds_log(engine: Engine, transaction_id: int, action: str) -> None:
 
     upsert = text(
         """
-        INSERT INTO `FDS Log` (거래_ID, 상태, 이상_탐지_완료_시점)
+        INSERT INTO "FDS Log" (거래_ID, 상태, 이상_탐지_완료_시점)
         VALUES (:tx_id, :status, :detected_at)
-        ON DUPLICATE KEY UPDATE
-            상태 = VALUES(상태),
-            이상_탐지_완료_시점 = VALUES(이상_탐지_완료_시점)
+        ON CONFLICT (거래_ID) DO UPDATE SET
+            상태 = EXCLUDED.상태,
+            이상_탐지_완료_시점 = EXCLUDED.이상_탐지_완료_시점
     """
     )
 
