@@ -37,6 +37,9 @@ export interface LoginErrorResponse {
 }
 
 export interface DecodedTokenPayload {
+  sub?: string;
+  id?: number;
+  userId?: number;
   role?: UserRole;
   userRole?: UserRole;
   auth?: UserRole;

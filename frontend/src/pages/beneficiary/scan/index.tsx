@@ -2,10 +2,12 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CameraOff, AlertCircle } from 'lucide-react';
 import jsQR from 'jsqr';
+import api from '@/api/axios';
 import PageShell from '@/components/page-shell';
 import Header from '@/components/header';
 import Button from '@/components/button/button';
-import type { PaymentErrorType } from '@/types/payment';
+import { getCurrentPeriod } from '@/utils/period';
+import type { QrPayload, PaymentErrorCode } from '@/types/payment';
 
 // ---------------------------------------------------------------------------
 // 타입
@@ -19,11 +21,11 @@ export default function BeneficiaryScanPage() {
   const navigate = useNavigate();
 
   const [permission, setPermission] = useState<PermissionState>('checking');
-  const [scannedToken, setScannedToken] = useState<string | null>(null);
-  const [scannedMeta, setScannedMeta] = useState<{ storeName: string; amount: number } | null>(
-    null,
-  );
+  const [scannedPayload, setScannedPayload] = useState<QrPayload | null>(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [showPinModal, setShowPinModal] = useState(false);
+  const [pinCode, setPinCode] = useState('');
+  const [pinError, setPinError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [scanError, setScanError] = useState('');
 
@@ -34,12 +36,11 @@ export default function BeneficiaryScanPage() {
   const streamRef = useRef<MediaStream | null>(null);
 
   // ---------------------------------------------------------------------------
-  // 카메라 시작 (권한 확인 포함)
+  // 카메라 시작
   // ---------------------------------------------------------------------------
   useEffect(() => {
     const startCamera = async () => {
       try {
-        // Android Chrome 후면 카메라 우선 요청
         const stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { exact: 'environment' } },
         });
@@ -53,7 +54,6 @@ export default function BeneficiaryScanPage() {
         if ((err as Error).name === 'NotAllowedError') {
           setPermission('denied');
         } else {
-          // 후면 카메라 강제 실패 시 기본 카메라로 재시도
           try {
             const stream = await navigator.mediaDevices.getUserMedia({ video: true });
             streamRef.current = stream;
@@ -79,7 +79,7 @@ export default function BeneficiaryScanPage() {
   }, []);
 
   // ---------------------------------------------------------------------------
-  // QR 스캔 루프 (중복 감지 방지)
+  // QR 스캔 루프
   // ---------------------------------------------------------------------------
   const scanLoop = () => {
     const video = videoRef.current;
@@ -92,7 +92,6 @@ export default function BeneficiaryScanPage() {
 
     if (isScanningRef.current) return;
 
-    // willReadFrequently: true — Canvas2D readback 경고 방지
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
@@ -111,32 +110,35 @@ export default function BeneficiaryScanPage() {
     animFrameRef.current = requestAnimationFrame(scanLoop);
   };
 
+  const resumeScan = () => {
+    isScanningRef.current = false;
+    animFrameRef.current = requestAnimationFrame(scanLoop);
+  };
+
   // ---------------------------------------------------------------------------
-  // QR 디코딩 (JWT payload 파싱 — 서명 검증은 서버에서 처리)
+  // QR 디코딩 (JWT payload 파싱 — 서명 검증은 서버에서)
   // ---------------------------------------------------------------------------
   const handleQrDetected = (raw: string) => {
     try {
       const parts = raw.split('.');
       if (parts.length !== 3) throw new Error('invalid_jwt');
 
-      // Base64url → Base64 변환 후 디코딩
-      const payload = JSON.parse(
+      const payload: QrPayload = JSON.parse(
         atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')),
       );
 
-      if (!payload.storeId || !payload.storeName || !payload.amount || !payload.exp) {
+      if (!payload.storeUserId || !payload.amount || !payload.exp) {
         throw new Error('invalid_format');
       }
 
-      // 프론트 만료 검증 (exp는 Unix timestamp 초 단위)
+      // 프론트 만료 1차 검증 (exp는 Unix timestamp 초 단위)
       if (Date.now() / 1000 > payload.exp) {
         setScanError('QR 코드가 만료되었습니다. 소상공인에게 QR을 다시 생성해달라고 요청하세요.');
         resumeScan();
         return;
       }
 
-      setScannedToken(raw);
-      setScannedMeta({ storeName: payload.storeName, amount: payload.amount });
+      setScannedPayload(payload);
       setScanError('');
       setShowConfirmModal(true);
     } catch {
@@ -145,41 +147,51 @@ export default function BeneficiaryScanPage() {
     }
   };
 
-  // 스캔 재개 헬퍼
-  const resumeScan = () => {
-    isScanningRef.current = false;
-    animFrameRef.current = requestAnimationFrame(scanLoop);
-  };
-
   // ---------------------------------------------------------------------------
   // 결제 처리
   // ---------------------------------------------------------------------------
   const handlePayment = async () => {
-    if (!scannedToken) return;
+    if (!scannedPayload || pinCode.length !== 6) return;
     setIsSubmitting(true);
+    setPinError('');
+
+    const idempotencyKey = crypto.randomUUID();
 
     try {
-      // TODO: 실제 연동 시 Mock 제거
-      // await axios.post('/api/payment/execute', {
-      //   qrToken: scannedToken,
-      //   beneficiaryId: authStore.userId,
-      // });
-      await new Promise((res) => setTimeout(res, 1000)); // Mock
-      navigate('/pay/success');
-    } catch (err) {
-      const errorType: PaymentErrorType =
-        (err as { response?: { data?: { error?: PaymentErrorType } } })?.response?.data?.error ??
-        'unknown';
+      const res = await api.post(
+        '/payments/pay',
+        {
+          storeUserId: scannedPayload.storeUserId,
+          amount: scannedPayload.amount,
+          period: getCurrentPeriod(),
+          pinCode,
+        },
+        { headers: { 'Idempotency-Key': idempotencyKey } },
+      );
 
-      if (errorType === 'expired' || errorType === 'invalid_token' || errorType === 'already_used') {
+      navigate('/pay/success', {
+        state: {
+          txHash: res.data.data?.onchainTxHash,
+          amount: scannedPayload.amount,
+          storeName: scannedPayload.storeName,
+        },
+      });
+    } catch (err: unknown) {
+      const code: PaymentErrorCode = (err as any)?.response?.data?.code ?? 'UNKNOWN';
+
+      if (code === 'INVALID_PIN') {
+        setPinError('핀코드가 올바르지 않습니다. 다시 입력해주세요.');
+        setPinCode('');
+      } else if (code === 'EXPIRED_QR' || code === 'ALREADY_USED' || code === 'INVALID_TOKEN') {
+        setShowPinModal(false);
         setShowConfirmModal(false);
         setScanError(
-          errorType === 'already_used'
-            ? '이미 사용된 QR 코드입니다. 소상공인에게 QR을 다시 생성해달라고 요청하세요.'
-            : 'QR 코드가 만료되었습니다. 소상공인에게 QR을 다시 생성해달라고 요청하세요.',
+          code === 'ALREADY_USED'
+            ? '이미 사용된 QR입니다. 소상공인에게 QR을 다시 생성해달라고 요청하세요.'
+            : 'QR이 만료되었습니다. 소상공인에게 QR을 다시 생성해달라고 요청하세요.',
         );
         resumeScan();
-      } else if (errorType === 'insufficient_balance') {
+      } else if (code === 'INSUFFICIENT_BALANCE') {
         navigate('/pay/fail?type=insufficient');
       } else {
         navigate('/pay/fail?type=unknown');
@@ -197,9 +209,7 @@ export default function BeneficiaryScanPage() {
       <Header title="QR 스캔" onBack={() => navigate(-1)} />
 
       <div className="page-content flex flex-col gap-6">
-        {/* ---------------------------------------------------------------- */}
-        {/* 권한 확인 중                                                      */}
-        {/* ---------------------------------------------------------------- */}
+        {/* 권한 확인 중 */}
         {permission === 'checking' && (
           <div className="flex flex-col items-center justify-center gap-3 py-20">
             <p style={{ fontSize: 'var(--font-body)', color: 'var(--muted-foreground)' }}>
@@ -208,9 +218,7 @@ export default function BeneficiaryScanPage() {
           </div>
         )}
 
-        {/* ---------------------------------------------------------------- */}
-        {/* 권한 거부 안내                                                    */}
-        {/* ---------------------------------------------------------------- */}
+        {/* 권한 거부 안내 */}
         {permission === 'denied' && (
           <div className="flex flex-col items-center justify-center gap-4 py-20 text-center">
             <div
@@ -239,9 +247,7 @@ export default function BeneficiaryScanPage() {
           </div>
         )}
 
-        {/* ---------------------------------------------------------------- */}
-        {/* 카메라 뷰파인더                                                   */}
-        {/* ---------------------------------------------------------------- */}
+        {/* 카메라 뷰파인더 */}
         {permission === 'granted' && (
           <div className="flex flex-col items-center gap-4">
             <div
@@ -256,8 +262,6 @@ export default function BeneficiaryScanPage() {
                 muted
               />
               <canvas ref={canvasRef} className="hidden" />
-
-              {/* 스캔 가이드 오버레이 */}
               <div
                 className="absolute inset-0 flex items-center justify-center"
                 style={{ pointerEvents: 'none' }}
@@ -281,7 +285,6 @@ export default function BeneficiaryScanPage() {
               소상공인이 제시한 QR 코드를 화면에 맞춰주세요
             </p>
 
-            {/* 스캔 에러 */}
             {scanError && (
               <div
                 className="flex w-full items-start gap-2 rounded-xl p-3"
@@ -300,10 +303,8 @@ export default function BeneficiaryScanPage() {
         )}
       </div>
 
-      {/* ------------------------------------------------------------------ */}
-      {/* 결제 확인 모달                                                      */}
-      {/* ------------------------------------------------------------------ */}
-      {showConfirmModal && scannedMeta && (
+      {/* 결제 확인 모달 */}
+      {showConfirmModal && scannedPayload && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
           onClick={() => {
@@ -328,11 +329,14 @@ export default function BeneficiaryScanPage() {
 
             <div className="flex flex-col gap-3">
               {[
-                { label: '가맹점', value: scannedMeta.storeName },
-                { label: '결제 금액', value: `${scannedMeta.amount} RFL` },
+                { label: '가맹점', value: scannedPayload.storeName },
+                {
+                  label: '결제 금액',
+                  value: `${(scannedPayload.amount / 1000).toFixed(3)} RFL`,
+                },
                 {
                   label: '원화 환산',
-                  value: `≈ ${(scannedMeta.amount * 1000).toLocaleString()}원`,
+                  value: `≈ ${scannedPayload.amount.toLocaleString()}원`,
                 },
               ].map((row) => (
                 <div key={row.label} className="flex items-center justify-between">
@@ -372,10 +376,77 @@ export default function BeneficiaryScanPage() {
                 variant="primary"
                 size="md"
                 fullWidth
-                disabled={isSubmitting}
+                onClick={() => {
+                  setShowConfirmModal(false);
+                  setShowPinModal(true);
+                }}
+              >
+                확인
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 핀코드 입력 모달 */}
+      {showPinModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
+          <div
+            className="flex w-full max-w-sm flex-col gap-4 p-6"
+            style={{ background: 'var(--card)', borderRadius: 'var(--radius-xl)' }}
+          >
+            <p
+              style={{
+                fontSize: 'var(--font-h3)',
+                fontWeight: 'var(--weight-bold)',
+                color: 'var(--foreground)',
+              }}
+            >
+              핀코드 입력
+            </p>
+            <p style={{ fontSize: 'var(--font-body)', color: 'var(--muted-foreground)' }}>
+              등록한 6자리 핀코드를 입력해주세요
+            </p>
+
+            <input
+              className="input-base text-center"
+              type="password"
+              inputMode="numeric"
+              maxLength={6}
+              placeholder="••••••"
+              value={pinCode}
+              onChange={(e) => setPinCode(e.target.value.replace(/[^0-9]/g, ''))}
+              style={{ letterSpacing: '0.5em', fontSize: 'var(--font-h2)' }}
+            />
+
+            {pinError && (
+              <p style={{ fontSize: 'var(--font-caption)', color: 'var(--danger)' }}>
+                {pinError}
+              </p>
+            )}
+
+            <div className="grid grid-cols-2 gap-3">
+              <Button
+                variant="secondary"
+                size="md"
+                fullWidth
+                onClick={() => {
+                  setShowPinModal(false);
+                  setShowConfirmModal(true);
+                  setPinCode('');
+                  setPinError('');
+                }}
+              >
+                이전
+              </Button>
+              <Button
+                variant="primary"
+                size="md"
+                fullWidth
+                disabled={pinCode.length !== 6 || isSubmitting}
                 onClick={handlePayment}
               >
-                {isSubmitting ? '처리 중...' : '결제 승인'}
+                {isSubmitting ? '처리 중...' : '결제'}
               </Button>
             </div>
           </div>

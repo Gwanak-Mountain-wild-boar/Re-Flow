@@ -17,11 +17,16 @@ const ROLE_HOME_ROUTES: Record<UserRole, string> = {
   ADMIN: ROUTES.ADMIN_SETTLEMENTS,
 };
 
-const decodeTokenRole = (accessToken: string): UserRole | null => {
+interface DecodedResult {
+  role: UserRole | null;
+  userId: number | null;
+}
+
+const decodeTokenRole = (accessToken: string): DecodedResult => {
   const [, payload] = accessToken.split('.');
 
   if (!payload) {
-    return null;
+    return { role: null, userId: null };
   }
 
   try {
@@ -30,15 +35,20 @@ const decodeTokenRole = (accessToken: string): UserRole | null => {
     const decodedPayload = atob(paddedPayload);
     const parsedPayload = JSON.parse(decodedPayload) as DecodedTokenPayload;
     const role = parsedPayload.role ?? parsedPayload.userRole ?? parsedPayload.auth;
+    const userId =
+      parsedPayload.id ??
+      parsedPayload.userId ??
+      (parsedPayload.sub ? Number(parsedPayload.sub) : null);
 
-    if (role === 'DONOR' || role === 'BENEFICIARY' || role === 'STORE' || role === 'ADMIN') {
-      return role;
-    }
+    const validRole =
+      role === 'DONOR' || role === 'BENEFICIARY' || role === 'STORE' || role === 'ADMIN'
+        ? role
+        : null;
+
+    return { role: validRole, userId: userId ?? null };
   } catch {
-    return null;
+    return { role: null, userId: null };
   }
-
-  return null;
 };
 
 const getLoginErrorMessage = (error: unknown) => {
@@ -81,7 +91,7 @@ export default function LoginPage() {
         return;
       }
 
-      const role = decodeTokenRole(accessToken);
+      const { role, userId } = decodeTokenRole(accessToken);
 
       if (!role) {
         setErrorMessage('사용자 역할을 확인할 수 없습니다.');
@@ -91,6 +101,7 @@ export default function LoginPage() {
       setAuth({
         accessToken,
         refreshToken: refreshToken ?? null,
+        userId,
         role,
       });
 
