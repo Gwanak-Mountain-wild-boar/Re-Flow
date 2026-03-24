@@ -186,14 +186,12 @@ def _fetch_payment_features(engine: Engine, period: str) -> list[dict]:
             END) OVER (PARTITION BY t.sender_id)                         AS payments_last_30d,
 
             -- store concentration: ratio of top store to total payments this month
-            MAX(store_cnt.cnt) / COUNT(t2.transaction_id) OVER (
-                PARTITION BY t.sender_id
-            )                                                             AS store_concentration_ratio,
+            MAX(store_cnt.cnt) OVER (PARTITION BY t.sender_id)::float
+                / NULLIF(COUNT(t2.transaction_id) OVER (PARTITION BY t.sender_id), 0)
+                                                                          AS store_concentration_ratio,
 
             -- unique stores visited in last 30 days
-            COUNT(DISTINCT t4.receiver_id) OVER (
-                PARTITION BY t.sender_id
-            )                                                             AS unique_stores_30d,
+            COALESCE(uniq_stores.unique_stores_30d, 0)                   AS unique_stores_30d,
 
             -- monthly allowance usage ratio (approx based on transactions)
             SUM(t2.token_amount) OVER (PARTITION BY t.sender_id)
@@ -203,9 +201,7 @@ def _fetch_payment_features(engine: Engine, period: str) -> list[dict]:
             EXTRACT(DAY FROM t.created_at) - 1                           AS days_since_monthly_grant,
 
             -- store category diversity: unique categories in last 30 days
-            COUNT(DISTINCT sc.category_code) OVER (
-                PARTITION BY t.sender_id
-            )                                                             AS store_category_diversity,
+            COALESCE(cat_div.store_category_diversity, 0)                AS store_category_diversity,
 
             -- monthly allowance total (for denormalization)
             alloc.monthly_allowance
@@ -254,6 +250,26 @@ def _fetch_payment_features(engine: Engine, period: str) -> list[dict]:
             WHERE transaction_type = 'DISTRIBUTION' AND period = :period
             GROUP BY receiver_id
         ) alloc ON alloc.receiver_id = t.sender_id
+
+        -- unique stores in last 30 days (DISTINCT not supported in window functions)
+        LEFT JOIN (
+            SELECT sender_id, COUNT(DISTINCT receiver_id) AS unique_stores_30d
+            FROM transactions
+            WHERE transaction_type = 'PAYMENT'
+              AND created_at >= NOW() - INTERVAL '30 days'
+            GROUP BY sender_id
+        ) uniq_stores ON uniq_stores.sender_id = t.sender_id
+
+        -- store category diversity in last 30 days
+        LEFT JOIN (
+            SELECT tx.sender_id, COUNT(DISTINCT sc2.category_code) AS store_category_diversity
+            FROM transactions tx
+            LEFT JOIN users su ON su.user_id = tx.receiver_id
+            LEFT JOIN store_categories sc2 ON sc2.category_code = su.category_code
+            WHERE tx.transaction_type = 'PAYMENT'
+              AND tx.created_at >= NOW() - INTERVAL '30 days'
+            GROUP BY tx.sender_id
+        ) cat_div ON cat_div.sender_id = t.sender_id
 
         WHERE t.transaction_type = 'PAYMENT'
           AND t.period = :period
