@@ -1,19 +1,17 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import PageShell from '@/components/page-shell';
 import Header from '@/components/header';
 import Card from '@/components/card';
 import Chip from '@/components/chip';
-import { MOCK_PAYMENTS } from '@/constants/mockData';
+import Button from '@/components/button/button';
+import { getBeneficiaryHistory } from '@/api/beneficiary';
 
-// ---------------------------------------------------------------------------
-// 타입
-// ---------------------------------------------------------------------------
 type PeriodType = 'today' | '1week' | '1month' | '3month' | '';
 
-// ---------------------------------------------------------------------------
-// 빠른 선택 칩 정의
-// ---------------------------------------------------------------------------
+const PAGE_SIZE = 10;
+
 const PERIOD_CHIPS: { label: string; value: PeriodType }[] = [
   { label: '오늘', value: 'today' },
   { label: '1주일', value: '1week' },
@@ -21,13 +19,12 @@ const PERIOD_CHIPS: { label: string; value: PeriodType }[] = [
   { label: '3개월', value: '3month' },
 ];
 
-// ---------------------------------------------------------------------------
-// 기간 필터 유틸
-// ---------------------------------------------------------------------------
 function getDateRange(period: PeriodType): { from: Date; to: Date } | null {
   if (!period) return null;
+
   const to = new Date();
   const from = new Date();
+
   if (period === 'today') {
     from.setHours(0, 0, 0, 0);
     to.setHours(23, 59, 59, 999);
@@ -38,31 +35,50 @@ function getDateRange(period: PeriodType): { from: Date; to: Date } | null {
   } else if (period === '3month') {
     from.setDate(from.getDate() - 90);
   }
+
   return { from, to };
 }
 
-// payment.date 형식: 'YYYY-MM-DD HH:mm'
-function parsePaymentDate(dateStr: string): Date {
-  return new Date(dateStr.replace(' ', 'T'));
+function parseHistoryDate(value: string) {
+  return new Date(value);
 }
 
-// ---------------------------------------------------------------------------
-// PaymentHistoryPage
-// ---------------------------------------------------------------------------
+function formatDateTime(value: string) {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+
+  return new Intl.DateTimeFormat('ko-KR', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date);
+}
+
 export function PaymentHistoryPage() {
   const navigate = useNavigate();
+  const [page, setPage] = useState(0);
   const [period, setPeriod] = useState<PeriodType>('1month');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
-  // 빠른 선택 칩 클릭 시 직접 입력 날짜 초기화
+  const { data, isLoading, isError, error, isFetching } = useQuery({
+    queryKey: ['beneficiaryHistory', page],
+    queryFn: () => getBeneficiaryHistory({ page, size: PAGE_SIZE }),
+    placeholderData: (previousData) => previousData,
+  });
+
   const handlePeriodClick = (value: PeriodType) => {
     setPeriod(value);
     setStartDate('');
     setEndDate('');
   };
 
-  // 직접 입력 시 칩 비활성화
   const handleStartDateChange = (value: string) => {
     setStartDate(value);
     setPeriod('');
@@ -73,41 +89,44 @@ export function PaymentHistoryPage() {
     setPeriod('');
   };
 
-  // 필터 적용
-  const filteredPayments = MOCK_PAYMENTS.filter((payment) => {
-    const payDate = parsePaymentDate(payment.date);
+  const items = data?.items ?? [];
+  const totalPages = data ? Math.max(1, Math.ceil(data.totalElements / data.size)) : 1;
+  const canGoPrev = page > 0;
+  const canGoNext = !!data && page + 1 < totalPages;
 
-    // period 기반 필터
+  const filteredItems = items.filter((item) => {
+    const historyDate = parseHistoryDate(item.createdAt);
+
+    if (Number.isNaN(historyDate.getTime())) {
+      return true;
+    }
+
     if (period) {
       const range = getDateRange(period);
       if (!range) return true;
-      return payDate >= range.from && payDate <= range.to;
+      return historyDate >= range.from && historyDate <= range.to;
     }
 
-    // 직접 입력 기반 필터
     if (startDate && endDate) {
       const from = new Date(startDate);
       const to = new Date(endDate);
       to.setHours(23, 59, 59, 999);
-      return payDate >= from && payDate <= to;
+      return historyDate >= from && historyDate <= to;
     }
 
-    // 필터 없음 — 전체 표시
     return true;
   });
 
-  const totalRFL = filteredPayments.reduce((sum, p) => sum + p.amountRFL, 0);
+  const totalTokenAmount = filteredItems.reduce((sum, item) => sum + item.tokenAmount, 0);
+  const errorMessage =
+    error instanceof Error ? error.message : '토큰 입출금 목록을 불러오지 못했습니다.';
 
   return (
     <PageShell>
-      <Header title="결제 내역" onBack={() => navigate(-1)} />
+      <Header title="토큰 입출금 내역" onBack={() => navigate(-1)} />
 
       <div className="page-content flex flex-col gap-4">
-        {/* ---------------------------------------------------------------- */}
-        {/* 기간 설정 영역                                                    */}
-        {/* ---------------------------------------------------------------- */}
         <div className="flex flex-col gap-3">
-          {/* 빠른 선택 칩 */}
           <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1">
             {PERIOD_CHIPS.map((chip) => (
               <Chip
@@ -119,7 +138,6 @@ export function PaymentHistoryPage() {
             ))}
           </div>
 
-          {/* 직접 입력 날짜 피커 */}
           <div className="grid grid-cols-2 gap-2">
             <input
               type="date"
@@ -138,12 +156,9 @@ export function PaymentHistoryPage() {
           </div>
         </div>
 
-        {/* ---------------------------------------------------------------- */}
-        {/* 합계 카드                                                         */}
-        {/* ---------------------------------------------------------------- */}
         <Card>
           <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>
-            선택 기간 합계
+            현재 페이지 합계
           </p>
           <p
             style={{
@@ -153,29 +168,36 @@ export function PaymentHistoryPage() {
               marginTop: 4,
             }}
           >
-            {totalRFL.toFixed(3)} RFL
+            {totalTokenAmount.toLocaleString()} TOK
           </p>
           <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)', marginTop: 4 }}>
-            총 {filteredPayments.length}건
+            {data ? `${data.totalElements.toLocaleString()}건 중 ${filteredItems.length}건 표시` : '내역을 조회 중입니다.'}
           </p>
         </Card>
 
-        {/* ---------------------------------------------------------------- */}
-        {/* 결제 내역 리스트                                                  */}
-        {/* ---------------------------------------------------------------- */}
-        <div className="flex flex-col gap-3">
-          {filteredPayments.length === 0 ? (
-            <p
-              className="py-10 text-center"
-              style={{ fontSize: 'var(--font-body)', color: 'var(--muted-foreground)' }}
-            >
-              선택 기간 내 결제 내역이 없습니다
-            </p>
-          ) : (
-            filteredPayments.map((payment) => (
-              <Card key={payment.id}>
-                <div className="flex items-start justify-between">
-                  {/* 좌측 */}
+        {isLoading ? (
+          <p
+            className="py-10 text-center"
+            style={{ fontSize: 'var(--font-body)', color: 'var(--muted-foreground)' }}
+          >
+            토큰 입출금 목록을 불러오는 중입니다.
+          </p>
+        ) : isError ? (
+          <Card>
+            <p style={{ fontSize: 'var(--font-body)', color: 'var(--danger)' }}>{errorMessage}</p>
+          </Card>
+        ) : filteredItems.length === 0 ? (
+          <p
+            className="py-10 text-center"
+            style={{ fontSize: 'var(--font-body)', color: 'var(--muted-foreground)' }}
+          >
+            조회된 토큰 입출금 내역이 없습니다.
+          </p>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {filteredItems.map((item) => (
+              <Card key={item.transactionId}>
+                <div className="flex items-start justify-between gap-3">
                   <div className="flex flex-col">
                     <p
                       style={{
@@ -184,7 +206,7 @@ export function PaymentHistoryPage() {
                         color: 'var(--foreground)',
                       }}
                     >
-                      {payment.merchant}
+                      {item.storeName}
                     </p>
                     <p
                       style={{
@@ -193,7 +215,7 @@ export function PaymentHistoryPage() {
                         marginTop: 2,
                       }}
                     >
-                      {payment.date}
+                      {formatDateTime(item.createdAt)}
                     </p>
                     <p
                       style={{
@@ -202,11 +224,10 @@ export function PaymentHistoryPage() {
                         marginTop: 4,
                       }}
                     >
-                      {payment.id}
+                      거래 ID {item.transactionId}
                     </p>
                   </div>
 
-                  {/* 우측 금액 */}
                   <p
                     style={{
                       fontSize: 'var(--font-h3)',
@@ -215,12 +236,33 @@ export function PaymentHistoryPage() {
                       flexShrink: 0,
                     }}
                   >
-                    -{payment.amountRFL.toFixed(1)} RFL
+                    -{item.tokenAmount.toLocaleString()} TOK
                   </p>
                 </div>
               </Card>
-            ))
-          )}
+            ))}
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-3">
+          <Button
+            variant="secondary"
+            size="md"
+            fullWidth
+            disabled={!canGoPrev || isFetching}
+            onClick={() => setPage((current) => Math.max(0, current - 1))}
+          >
+            이전 페이지
+          </Button>
+          <Button
+            variant="primary"
+            size="md"
+            fullWidth
+            disabled={!canGoNext || isFetching}
+            onClick={() => setPage((current) => current + 1)}
+          >
+            다음 페이지
+          </Button>
         </div>
       </div>
     </PageShell>

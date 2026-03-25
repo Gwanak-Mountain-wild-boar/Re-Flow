@@ -1,7 +1,19 @@
 import api from '@/api/axios';
+import type { PageResponse } from '@/types/api';
+import type { BeneficiaryHistoryItem } from '@/types/beneficiary';
 
-export const getBeneficiaryHistory = async () => {
-  const response = await api.get('/api/beneficiary/history');
+export interface BeneficiaryHistoryParams {
+  page?: number;
+  size?: number;
+}
+
+export const getBeneficiaryHistory = async (params: BeneficiaryHistoryParams = {}) => {
+  const response = await api.get<PageResponse<BeneficiaryHistoryItem>>('/api/beneficiary/history', {
+    params: {
+      page: params.page ?? 0,
+      size: params.size ?? 10,
+    },
+  });
   return response.data;
 };
 
