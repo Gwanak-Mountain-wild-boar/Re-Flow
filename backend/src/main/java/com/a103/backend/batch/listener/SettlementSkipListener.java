@@ -17,7 +17,7 @@ public class SettlementSkipListener implements SkipListener<PaymentSummary, Tran
 
     @Override
     public void onSkipInProcess(PaymentSummary summary, Throwable t) {
-        log.error("[정산 배치] 처리 실패 skip - storeId: {}, 사유: {}", summary.storeId(), t.getMessage());
+        log.error("[정산 배치] 처리 실패 skip - storeId: {}, 사유: {}", summary.getStoreId(), t.getMessage());
     }
 
     @Override

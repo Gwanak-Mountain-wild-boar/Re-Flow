@@ -2,10 +2,10 @@ package com.a103.backend.transaction.repository;
 
 import com.a103.backend.batch.dto.PaymentSummary;
 import com.a103.backend.transaction.entity.Transaction;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
@@ -57,18 +57,15 @@ public interface TransactionRepository extends JpaRepository<Transaction, Intege
             @Param("transactionType") Transaction.TransactionType transactionType
     );
 
-    @Query("""
-            SELECT new com.a103.backend.batch.dto.PaymentSummary(
-                t.receiverId,
-                SUM(t.tokenAmount)
-            )
-            FROM Transaction t
-            JOIN FdsLog f ON f.transactionId = t.transactionId
-            WHERE t.transactionType = 'PAYMENT'
+    @Query(value = """
+            SELECT t.receiver_id as storeId, SUM(t.token_amount) as totalTokenAmount
+            FROM transactions t
+            JOIN fds_log f ON f.transaction_id = t.transaction_id
+            WHERE t.transaction_type = 'PAYMENT'
               AND t.period = :period
-              AND f.status = com.a103.backend.fds.entity.FdsLog.FdsStatus.APPROVED
-            GROUP BY t.receiverId
-            """)
+              AND f.status = 'APPROVED'
+            GROUP BY t.receiver_id
+            """, nativeQuery = true)
     List<PaymentSummary> findPaymentSummaryByPeriod(@Param("period") String period);
 
     Optional<Transaction> findByTransactionIdAndTransactionType(
