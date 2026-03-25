@@ -2,7 +2,7 @@ import 'dotenv/config';
 import '@nomiclabs/hardhat-ethers';
 import '@nomiclabs/hardhat-etherscan';
 
-const { MUMBAI_RPC_URL, DEPLOYER_PRIVATE_KEY, POLYGONSCAN_API_KEY } = process.env;
+const { SEPOLIA_RPC_URL, DEPLOYER_PRIVATE_KEY, ETHERSCAN_API_KEY } = process.env;
 
 export default {
   solidity: {
@@ -14,12 +14,13 @@ export default {
     hardhat: {
       chainId: 1337,
     },
-    mumbai: {
-      url: MUMBAI_RPC_URL || '',
+    sepolia: {
+      url: SEPOLIA_RPC_URL || '',
       accounts: DEPLOYER_PRIVATE_KEY ? [DEPLOYER_PRIVATE_KEY] : [],
+      chainId: 11155111,
     },
   },
   etherscan: {
-    apiKey: POLYGONSCAN_API_KEY || '',
+    apiKey: ETHERSCAN_API_KEY || '',
   },
 };

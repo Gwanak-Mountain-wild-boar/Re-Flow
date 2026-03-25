@@ -7,8 +7,10 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 async function main() {
+  const networkName = hre.network.name;
   const [deployer] = await hre.ethers.getSigners();
-  console.log('Deploying contracts with account:', deployer.address);
+  console.log('Network:', networkName);
+  console.log('Deployer:', deployer.address);
 
   // 1. DonationToken 배포
   console.log("Deploying DonationToken...");
@@ -32,53 +34,117 @@ async function main() {
   await transferTx.wait();
   console.log('Ownership transferred successfully!');
 
-  // =====================================
-  // 환경변수 업데이트 (.env 파일 생성 및 수정)
-  // =====================================
+  const chainId = Number(hre.network.config.chainId ?? 0);
 
-  // Docker 컨테이너 내부에서는 /project(볼륨 마운트), 로컬에서는 상대경로 사용
-  const isDocker = fs.existsSync('/project');
-  const projectRoot = isDocker ? '/project' : path.join(__dirname, '../..');
-
-  // Frontend .env 파일 업데이트 (VITE_...)
-  const frontendEnvPath = path.join(projectRoot, "frontend/.env");
-  updateEnvFile(frontendEnvPath, {
-    "VITE_CONTRACT_ADDRESS": platformAddress,
-    "VITE_TOKEN_ADDRESS": tokenAddress
+  writeDeploymentArtifact({
+    network: networkName,
+    chainId,
+    deployer: deployer.address,
+    tokenAddress,
+    platformAddress,
   });
-  console.log(`✅ Frontend .env 업데이트 완료: ${frontendEnvPath}`);
 
-  // Backend .env 파일 업데이트 (BLOCKCHAIN_...)
-  const backendEnvPath = path.join(projectRoot, "backend/.env");
-  
-  // 현재 실행된 네트워크 파악 (ex: 'hardhat', 'localhost', 'mumbai', 'sepolia' 등)
-  const networkName = hre.network.name;
-  
-  let rpcUrl, adminKey, chainId;
+  syncBackendEnv({ networkName, chainId, tokenAddress, platformAddress });
+  syncFrontendEnv({ networkName, tokenAddress, platformAddress });
 
-  if (networkName === "hardhat" || networkName === "localhost") {
-    // backend/.env는 항상 localhost로 저장 (로컬 개발 기준)
-    // Docker 배포 환경에서는 docker-compose.app.yml이 BLOCKCHAIN_RPC_URL을 hardhat_node:8545로 오버라이드
-    rpcUrl = "http://localhost:8545";
-    adminKey = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"; // 하드햇 0번 계정
-    chainId = "31337";
-  } else {
-    // 테스트넷 또는 메인넷 환경 (.env 파일이나 환경 변수에서 동적으로 주입받음)
-    rpcUrl = process.env.MUMBAI_RPC_URL || process.env.SEPOLIA_RPC_URL || "RPC_URL_IS_MISSING";
-    adminKey = process.env.DEPLOYER_PRIVATE_KEY || "PRIVATE_KEY_IS_MISSING";
-    chainId = hre.network.config.chainId.toString();
-  }
-
-  updateEnvFile(backendEnvPath, {
-    "BLOCKCHAIN_RPC_URL": rpcUrl,
-    "BLOCKCHAIN_ADMIN_PRIVATE_KEY": adminKey,
-    "BLOCKCHAIN_TOKEN_CONTRACT_ADDRESS": tokenAddress,
-    "BLOCKCHAIN_PLATFORM_CONTRACT_ADDRESS": platformAddress,
-    "BLOCKCHAIN_CHAIN_ID": chainId
-  });
-  console.log(`✅ Backend .env 구성/업데이트 완료 [Network: ${networkName}]: ${backendEnvPath}`);
   console.log(`🔑 TOKEN:    ${tokenAddress}`);
   console.log(`🔑 PLATFORM: ${platformAddress}`);
+}
+
+function getProjectRoot() {
+  const isDocker = fs.existsSync('/project');
+  return isDocker ? '/project' : path.join(__dirname, '../..');
+}
+
+function getBackendEnvPath(projectRoot) {
+  const configured = process.env.BACKEND_ENV_PATH?.trim();
+  if (!configured) {
+    return path.join(projectRoot, 'backend/.env');
+  }
+  return path.isAbsolute(configured) ? configured : path.resolve(path.join(projectRoot, 'blockchain'), configured);
+}
+
+function getFrontendEnvPath(projectRoot) {
+  const configured = process.env.FRONTEND_ENV_PATH?.trim();
+  if (!configured) {
+    return path.join(projectRoot, 'frontend/.env');
+  }
+  return path.isAbsolute(configured) ? configured : path.resolve(path.join(projectRoot, 'blockchain'), configured);
+}
+
+function getNetworkRpcUrl(networkName) {
+  if (networkName === 'hardhat' || networkName === 'localhost') {
+    return 'http://localhost:8545';
+  }
+  if (networkName === 'sepolia') {
+    return process.env.SEPOLIA_RPC_URL || 'RPC_URL_IS_MISSING';
+  }
+  return process.env.SEPOLIA_RPC_URL || 'RPC_URL_IS_MISSING';
+}
+
+function getExplorerUrl(networkName) {
+  if (networkName === 'sepolia') {
+    return 'https://sepolia.etherscan.io';
+  }
+  if (networkName === 'hardhat' || networkName === 'localhost') {
+    return 'http://localhost:8545';
+  }
+  return 'https://etherscan.io';
+}
+
+function syncBackendEnv({ networkName, chainId, tokenAddress, platformAddress }) {
+  const projectRoot = getProjectRoot();
+  const backendEnvPath = getBackendEnvPath(projectRoot);
+
+  const adminKey =
+    networkName === 'hardhat' || networkName === 'localhost'
+      ? '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80'
+      : (process.env.DEPLOYER_PRIVATE_KEY || 'PRIVATE_KEY_IS_MISSING');
+
+  updateEnvFile(backendEnvPath, {
+    BLOCKCHAIN_RPC_URL: getNetworkRpcUrl(networkName),
+    BLOCKCHAIN_ADMIN_PRIVATE_KEY: adminKey,
+    BLOCKCHAIN_TOKEN_CONTRACT_ADDRESS: tokenAddress,
+    BLOCKCHAIN_PLATFORM_CONTRACT_ADDRESS: platformAddress,
+    BLOCKCHAIN_CHAIN_ID: String(chainId || 31337),
+  });
+  console.log(`✅ Backend .env 업데이트 완료 [${networkName}]: ${backendEnvPath}`);
+}
+
+function syncFrontendEnv({ networkName, tokenAddress, platformAddress }) {
+  const projectRoot = getProjectRoot();
+  const frontendEnvPath = getFrontendEnvPath(projectRoot);
+
+  updateEnvFile(frontendEnvPath, {
+    VITE_CONTRACT_ADDRESS: platformAddress,
+    VITE_TOKEN_ADDRESS: tokenAddress,
+    VITE_WEB3_RPC_URL: getNetworkRpcUrl(networkName),
+    VITE_EXPLORER_URL: getExplorerUrl(networkName),
+  });
+  console.log(`✅ Frontend .env 업데이트 완료 [${networkName}]: ${frontendEnvPath}`);
+}
+
+function writeDeploymentArtifact({ network, chainId, deployer, tokenAddress, platformAddress }) {
+  const outputDir = path.join(__dirname, '../deployments');
+  const outputPath = path.join(outputDir, `${network}.json`);
+
+  if (!fs.existsSync(outputDir)) {
+    fs.mkdirSync(outputDir, { recursive: true });
+  }
+
+  const payload = {
+    network,
+    chainId,
+    deployedAt: new Date().toISOString(),
+    deployer,
+    contracts: {
+      donationToken: tokenAddress,
+      donationPlatform: platformAddress,
+    },
+  };
+
+  fs.writeFileSync(outputPath, JSON.stringify(payload, null, 2));
+  console.log(`✅ Deployment artifact 저장: ${outputPath}`);
 }
 
 // 환경변수(.env) 파일을 읽어서 새로운 키-값으로 업데이트하거나 추가하는 유틸리티 함수
