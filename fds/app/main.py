@@ -135,135 +135,123 @@ def _fetch_payment_features(engine: Engine, period: str) -> list[dict]:
     수혜자의 월간 결제 패턴을 집계하여 Feature_Engineering_v2의
     17개 특징에 대응하는 원본값을 반환합니다.
     """
-    query = text(
-        """
+    query = text("""
         WITH period_payments AS (
-            -- 해당 period의 PAYMENT 거래만 미리 필터링
             SELECT *
             FROM transactions
             WHERE transaction_type = 'PAYMENT'
-              AND period = :period
+            AND period = :period
         ),
         period_distributions AS (
-            -- 해당 period의 DISTRIBUTION (월 지급액 기준)
             SELECT receiver_id, SUM(token_amount) AS monthly_allowance
             FROM transactions
             WHERE transaction_type = 'DISTRIBUTION'
-              AND period = :period
+            AND period = :period
             GROUP BY receiver_id
         ),
-        store_counts AS (
-            -- 수혜자별 가맹점별 이번 달 결제 건수
-            SELECT sender_id, receiver_id, COUNT(*) AS cnt
+        -- 수혜자별 이번 달 집계 (1:1 조인용)
+        beneficiary_monthly_stats AS (
+            SELECT
+                sender_id,
+                SUM(token_amount)   AS total_spent_this_month,
+                AVG(token_amount)   AS avg_payment_amount,
+                COUNT(*)            AS payment_count_month
             FROM period_payments
-            GROUP BY sender_id, receiver_id
-        ),
-        store_max_counts AS (
-            -- 수혜자별 최다 이용 가맹점 건수
-            SELECT sender_id, MAX(cnt) AS max_cnt
-            FROM store_counts
             GROUP BY sender_id
         ),
+        -- 전체 기간 결제 건수 (1:1 조인용)
+        beneficiary_total_stats AS (
+            SELECT sender_id, COUNT(*) AS payment_count_total
+            FROM transactions
+            WHERE transaction_type = 'PAYMENT'
+            GROUP BY sender_id
+        ),
+        -- 수혜자별 최다 가맹점 건수 (집중도 분자)
+        store_max_counts AS (
+            SELECT sender_id, MAX(cnt) AS max_cnt
+            FROM (
+                SELECT sender_id, receiver_id, COUNT(*) AS cnt
+                FROM period_payments
+                GROUP BY sender_id, receiver_id
+            ) sc
+            GROUP BY sender_id
+        ),
+        -- 최근 30일 결제 (빈도용, 1:1 집계)
+        freq_30d AS (
+            SELECT
+                sender_id,
+                COUNT(*) AS payments_last_30d,
+                COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '7 days')  AS payments_last_7d,
+                COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '24 hours') AS payments_last_24h
+            FROM transactions
+            WHERE transaction_type = 'PAYMENT'
+            AND created_at >= NOW() - INTERVAL '30 days'
+            GROUP BY sender_id
+        ),
+        -- 최근 30일 방문 가맹점 수
         unique_stores AS (
-            -- 최근 30일 방문 가맹점 수
             SELECT sender_id, COUNT(DISTINCT receiver_id) AS unique_stores_30d
             FROM transactions
             WHERE transaction_type = 'PAYMENT'
-              AND created_at >= NOW() - INTERVAL '30 days'
+            AND created_at >= NOW() - INTERVAL '30 days'
             GROUP BY sender_id
         ),
+        -- 최근 30일 카테고리 다양성
         category_diversity AS (
-            -- 최근 30일 방문 카테고리 수
             SELECT tx.sender_id, COUNT(DISTINCT u.category_code) AS store_category_diversity
             FROM transactions tx
             JOIN users u ON u.user_id = tx.receiver_id
             WHERE tx.transaction_type = 'PAYMENT'
-              AND tx.created_at >= NOW() - INTERVAL '30 days'
+            AND tx.created_at >= NOW() - INTERVAL '30 days'
             GROUP BY tx.sender_id
         )
         SELECT
             t.transaction_id,
-            t.token_amount                                                     AS amount,
-            EXTRACT(HOUR FROM t.created_at)                                    AS hour_of_day,
-            EXTRACT(DOW FROM t.created_at) - 1                                 AS day_of_week,
-            EXTRACT(DAY FROM NOW() - a.created_at)                             AS beneficiary_registered_days,
+            t.token_amount                                                      AS amount,
+            EXTRACT(HOUR FROM t.created_at)                                     AS hour_of_day,
+            EXTRACT(DOW  FROM t.created_at) - 1                                 AS day_of_week,
+            EXTRACT(DAY  FROM NOW() - a.created_at)                             AS beneficiary_registered_days,
 
-            -- 이번 달 누적 소비
-            SUM(pp.token_amount) OVER (PARTITION BY t.sender_id)               AS total_spent_this_month,
+            bms.total_spent_this_month,
+            bts.payment_count_total,
+            bms.avg_payment_amount,
 
-            -- 전체 결제 건수
-            COUNT(t_all.transaction_id) OVER (PARTITION BY t.sender_id)        AS payment_count_total,
-
-            -- 이번 달 평균 결제 금액
-            AVG(pp.token_amount) OVER (PARTITION BY t.sender_id)               AS avg_payment_amount,
-
-            -- 직전 결제로부터 경과 시간(시간)
+            -- 직전 결제로부터 경과 시간 (거래별로 달라지므로 윈도우 함수 유지)
             EXTRACT(EPOCH FROM (
                 t.created_at - LAG(t.created_at) OVER (
                     PARTITION BY t.sender_id ORDER BY t.created_at
                 )
-            )) / 3600                                                           AS last_payment_hours_ago,
+            )) / 3600                                                            AS last_payment_hours_ago,
 
-            -- 최근 24시간 결제 건수
-            COUNT(t_30d.transaction_id) FILTER (
-                WHERE t_30d.created_at >= t.created_at - INTERVAL '24 hours'
-            ) OVER (PARTITION BY t.sender_id)                                  AS payments_last_24h,
+            COALESCE(f.payments_last_24h, 0)                                    AS payments_last_24h,
+            COALESCE(f.payments_last_7d,  0)                                    AS payments_last_7d,
+            COALESCE(f.payments_last_30d, 0)                                    AS payments_last_30d,
 
-            -- 최근 7일 결제 건수
-            COUNT(t_30d.transaction_id) FILTER (
-                WHERE t_30d.created_at >= t.created_at - INTERVAL '7 days'
-            ) OVER (PARTITION BY t.sender_id)                                  AS payments_last_7d,
+            -- 가맹점 집중도
+            smc.max_cnt::float / NULLIF(bms.payment_count_month, 0)             AS store_concentration_ratio,
 
-            -- 최근 30일 결제 건수
-            COUNT(t_30d.transaction_id) OVER (PARTITION BY t.sender_id)       AS payments_last_30d,
+            COALESCE(us.unique_stores_30d, 0)                                   AS unique_stores_30d,
 
-            -- 가맹점 집중도: 최다 가맹점 건수 / 이번 달 전체 건수
-            smc.max_cnt::float
-                / NULLIF(COUNT(pp.transaction_id) OVER (PARTITION BY t.sender_id), 0)
-                                                                               AS store_concentration_ratio,
+            bms.total_spent_this_month
+                / NULLIF(pd.monthly_allowance, 0)                               AS monthly_allowance_used_ratio,
 
-            -- 최근 30일 방문 가맹점 수
-            COALESCE(us.unique_stores_30d, 0)                                  AS unique_stores_30d,
+            EXTRACT(DAY FROM t.created_at) - 1                                  AS days_since_monthly_grant,
 
-            -- 월 지급액 대비 소진율
-            SUM(pp.token_amount) OVER (PARTITION BY t.sender_id)
-                / NULLIF(pd.monthly_allowance, 0)                              AS monthly_allowance_used_ratio,
-
-            -- 월 지급일(1일) 이후 경과 일수
-            EXTRACT(DAY FROM t.created_at) - 1                                AS days_since_monthly_grant,
-
-            -- 최근 30일 카테고리 다양성
-            COALESCE(cd.store_category_diversity, 0)                           AS store_category_diversity,
+            COALESCE(cd.store_category_diversity, 0)                            AS store_category_diversity,
 
             pd.monthly_allowance
 
         FROM period_payments t
-        JOIN users u
-            ON u.user_id = t.sender_id
-        JOIN accounts a
-            ON a.account_id = t.sender_id
-
-        -- 이번 달 결제 (누적 소비, 평균, 집중도 분모)
-        LEFT JOIN period_payments pp
-            ON pp.sender_id = t.sender_id
-
-        -- 전체 기간 결제 (payment_count_total)
-        LEFT JOIN transactions t_all
-            ON t_all.sender_id = t.sender_id
-            AND t_all.transaction_type = 'PAYMENT'
-
-        -- 최근 30일 결제 (빈도 계산)
-        LEFT JOIN transactions t_30d
-            ON t_30d.sender_id = t.sender_id
-            AND t_30d.transaction_type = 'PAYMENT'
-            AND t_30d.created_at >= t.created_at - INTERVAL '30 days'
-
-        LEFT JOIN store_max_counts smc ON smc.sender_id = t.sender_id
-        LEFT JOIN period_distributions pd ON pd.receiver_id = t.sender_id
-        LEFT JOIN unique_stores us ON us.sender_id = t.sender_id
-        LEFT JOIN category_diversity cd ON cd.sender_id = t.sender_id
-        """
-    )
+        JOIN users    u   ON u.user_id    = t.sender_id
+        JOIN accounts a   ON a.account_id = t.sender_id
+        LEFT JOIN beneficiary_monthly_stats bms ON bms.sender_id   = t.sender_id
+        LEFT JOIN beneficiary_total_stats   bts ON bts.sender_id   = t.sender_id
+        LEFT JOIN store_max_counts          smc ON smc.sender_id   = t.sender_id
+        LEFT JOIN freq_30d                  f   ON f.sender_id     = t.sender_id
+        LEFT JOIN period_distributions      pd  ON pd.receiver_id  = t.sender_id
+        LEFT JOIN unique_stores             us  ON us.sender_id    = t.sender_id
+        LEFT JOIN category_diversity        cd  ON cd.sender_id    = t.sender_id
+""")
 
     with engine.connect() as conn:
         rows = conn.execute(query, {"period": period}).mappings().all()
@@ -332,7 +320,7 @@ def _save_fds_log(engine: Engine, transaction_id: int, action: str) -> None:
         INSERT INTO fds_log (transaction_id, status, created_at)
         VALUES (:tx_id, :status, :detected_at)
         ON CONFLICT (transaction_id) DO UPDATE SET
-            status = EXCLUDED.status,
+            status = EXCLUDED.status
     """
     )
 
