@@ -1,6 +1,5 @@
 package com.a103.backend.region.service;
 
-import com.a103.backend.region.service.RegionException;
 import com.a103.backend.region.dto.response.RegionCodeResponse;
 import com.a103.backend.region.dto.response.RegionDonationDetailResponse;
 import com.a103.backend.region.dto.response.RegionDonationStatusItem;
