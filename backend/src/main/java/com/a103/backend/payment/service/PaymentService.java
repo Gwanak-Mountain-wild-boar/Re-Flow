@@ -21,6 +21,7 @@ import java.math.RoundingMode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 @Slf4j
@@ -44,6 +45,7 @@ public class PaymentService {
     private final PaymentIntentRedisService paymentIntentRedisService;
     private final PaymentIntentLockService paymentIntentLockService;
     private final CurrentUserProvider currentUserProvider;
+    private final PasswordEncoder passwordEncoder;
 
     public PaymentResponse pay(String authorizationHeader, PaymentRequest request, String idempotencyKey) throws Exception {
         Integer beneficiaryId = currentUserProvider.getCurrentUserId(authorizationHeader);
@@ -291,7 +293,7 @@ public class PaymentService {
     }
 
     private void validatePin(User beneficiary, String pinCode) {
-        if (beneficiary.getPinCodeHash() == null || !beneficiary.getPinCodeHash().equals(pinCode)) {
+        if (beneficiary.getPinCodeHash() == null || !passwordEncoder.matches(pinCode, beneficiary.getPinCodeHash())) {
             throw new BusinessException(
                     "INVALID_PIN_CODE",
                     "핀번호가 일치하지 않습니다.",
