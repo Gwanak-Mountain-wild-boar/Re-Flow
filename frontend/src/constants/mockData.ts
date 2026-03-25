@@ -1,4 +1,4 @@
-import type { Donation, DonorStats } from '@/types/donor';
+import type { Donation, DonorStats, TokenFlowItem, RegionSummary } from '@/types/donor';
 import type { BeneficiaryStats, Payment } from '@/types/beneficiary';
 import type { MerchantStats, MerchantPayment } from '@/types/merchant';
 
@@ -58,4 +58,17 @@ export const MOCK_PAYMENTS: Payment[] = [
   { id: 'PAY-003', merchant: '동네서점 파랑', amountRFL: 2.0, date: '2026-03-10 11:05' },
   { id: 'PAY-004', merchant: '강남분식', amountRFL: 8.0, date: '2026-03-09 18:45' },
   { id: 'PAY-005', merchant: '청년카페 오늘', amountRFL: 5.5, date: '2026-03-08 14:20' },
+];
+
+export const MOCK_REGION_SUMMARY: RegionSummary = {
+  totalDonation: 12_500_000_000,
+  storeCount: 1234,
+  beneficiaryCount: 4567,
+};
+
+export const MOCK_TOKEN_FLOW: TokenFlowItem[] = [
+  { storeName: '맛있는 식당', category: '식음점', date: '2026-03-11 14:20', amount: 15000, txHash: '0xabc001' },
+  { storeName: '편의점 GS25', category: '편의점', date: '2026-03-10 09:30', amount: 8500, txHash: '0xabc002' },
+  { storeName: '문구사랑', category: '문구점', date: '2026-03-09 16:45', amount: 12000, txHash: '0xabc003' },
+  { storeName: '신선마트', category: '슈퍼마켓', date: '2026-03-08 11:20', amount: 25000, txHash: '0xabc004' },
 ];
