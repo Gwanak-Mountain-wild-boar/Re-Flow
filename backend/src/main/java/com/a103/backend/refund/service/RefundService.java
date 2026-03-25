@@ -5,6 +5,7 @@ import com.a103.backend.account.repository.AccountRepository;
 import com.a103.backend.blockchain.dto.response.BlockchainTxResponse;
 import com.a103.backend.blockchain.service.BlockchainManagerService;
 import com.a103.backend.common.exception.BusinessException;
+import com.a103.backend.common.util.TokenUnitConverter;
 import com.a103.backend.refund.dto.request.RefundRequest;
 import com.a103.backend.refund.dto.response.RefundResponse;
 import com.a103.backend.transaction.entity.Transaction;
@@ -12,23 +13,21 @@ import com.a103.backend.transaction.repository.TransactionRepository;
 import com.a103.backend.user.entity.User;
 import com.a103.backend.user.repository.UserRepository;
 import jakarta.transaction.Transactional;
-import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
-import org.springframework.stereotype.Service;
-
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class RefundService {
 
-    private static final BigDecimal CASH_PER_TOKEN = BigDecimal.valueOf(1000);
     private static final DateTimeFormatter PERIOD_FORMATTER = DateTimeFormatter.ofPattern("yyyyMM");
     private static final ZoneId KOREA_ZONE = ZoneId.of("Asia/Seoul");
 
@@ -38,24 +37,12 @@ public class RefundService {
     private final BlockchainManagerService blockchainManagerService;
     private final RefundLockService refundLockService;
 
-    /**
-     * 토큰 수량 기반 환불
-     *
-     * 1. 사용자 인증 / PIN 검증
-     * 2. 동일 기부자 환불 락 획득
-     * 3. 온체인 현재 잔액 조회
-     * 4. 요청 토큰 수량 이상인지 검증
-     * 5. 요청 수량만큼 온체인 소각
-     * 6. REFUND 거래 저장
-     * 7. 환불 현금 금액 계산 후 응답
-     */
     public RefundResponse refund(
             Authentication authentication,
             RefundRequest request,
             String idempotencyKey
     ) throws Exception {
 
-//        Integer donorId = extractUserId(authentication);
         Integer donorId = 10001;
 
         validateIdempotency(idempotencyKey);
@@ -112,7 +99,7 @@ public class RefundService {
                     .transactionId(refundTransaction.getTransactionId())
                     .onchainTxHash(refundTransaction.getOnchainTxHash())
                     .refundTokenAmount(refundTransaction.getTokenAmount())
-                    .refundCashAmount(tokenToCash(refundTransaction.getTokenAmount()))
+                    .refundCashAmount(TokenUnitConverter.displayTokenToCash(refundTransaction.getTokenAmount()))
                     .period(refundTransaction.getPeriod())
                     .senderId(refundTransaction.getSenderId())
                     .receiverId(refundTransaction.getReceiverId())
@@ -121,30 +108,6 @@ public class RefundService {
 
         } finally {
             refundLockService.releaseRefundLock(donorId, lockToken);
-        }
-    }
-
-    /**
-     * 현재 인증 구조를 몰라서 가장 안전하게 authentication.getName()을 숫자 userId로 사용하는 방식으로 작성.
-     * 만약 getName()이 username/email을 반환하는 구조면 여기를 네 principal 구조에 맞게 바꿔야 한다.
-     */
-    private Integer extractUserId(Authentication authentication) {
-        if (authentication == null || !authentication.isAuthenticated()) {
-            throw new BusinessException(
-                    "UNAUTHORIZED",
-                    "인증 정보가 없습니다.",
-                    HttpStatus.UNAUTHORIZED
-            );
-        }
-
-        try {
-            return Integer.valueOf(authentication.getName());
-        } catch (NumberFormatException e) {
-            throw new BusinessException(
-                    "INVALID_AUTH_PRINCIPAL",
-                    "인증 사용자 식별값이 올바르지 않습니다.",
-                    HttpStatus.UNAUTHORIZED
-            );
         }
     }
 
@@ -212,9 +175,6 @@ public class RefundService {
         }
     }
 
-    /**
-     * 현재 컨트랙트 호출은 Uint256 기반이므로 정수 토큰만 허용한다.
-     */
     private BigDecimal normalizeTokenAmount(BigDecimal tokenAmount) {
         if (tokenAmount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new BusinessException(
@@ -224,21 +184,19 @@ public class RefundService {
             );
         }
 
-        try {
-            tokenAmount.toBigIntegerExact();
-        } catch (ArithmeticException e) {
+        if (tokenAmount.scale() > 3) {
             throw new BusinessException(
                     "INVALID_TOKEN_AMOUNT",
-                    "현재 환불은 정수 토큰 단위만 가능합니다.",
+                    "환불 토큰 수량은 소수점 셋째 자리까지만 허용됩니다.",
                     HttpStatus.BAD_REQUEST
             );
         }
 
-        return tokenAmount;
+        return tokenAmount.setScale(3, java.math.RoundingMode.DOWN);
     }
 
     private void validateSufficientBalance(BigInteger onChainBalance, BigDecimal refundTokenAmount) {
-        BigInteger requestedAmount = toBlockchainTokenAmount(refundTokenAmount);
+        BigInteger requestedRaw = TokenUnitConverter.displayTokenToRaw(refundTokenAmount);
 
         if (onChainBalance.compareTo(BigInteger.ZERO) <= 0) {
             throw new BusinessException(
@@ -248,7 +206,7 @@ public class RefundService {
             );
         }
 
-        if (onChainBalance.compareTo(requestedAmount) < 0) {
+        if (onChainBalance.compareTo(requestedRaw) < 0) {
             throw new BusinessException(
                     "INSUFFICIENT_TOKEN_BALANCE",
                     "보유 토큰이 부족하여 환불할 수 없습니다.",
@@ -262,11 +220,11 @@ public class RefundService {
             BigDecimal refundTokenAmount
     ) throws Exception {
 
-        BigInteger blockchainAmount = toBlockchainTokenAmount(refundTokenAmount);
+        BigInteger rawAmount = TokenUnitConverter.displayTokenToRaw(refundTokenAmount);
 
         BlockchainTxResponse response = blockchainManagerService.refundDonorToken(
                 donorAccount.getWalletAddress(),
-                blockchainAmount
+                rawAmount
         );
 
         if (response == null || !response.isStatus()) {
@@ -305,22 +263,6 @@ public class RefundService {
                 .build();
 
         return transactionRepository.save(refundTransaction);
-    }
-
-    private BigInteger toBlockchainTokenAmount(BigDecimal tokenAmount) {
-        try {
-            return tokenAmount.toBigIntegerExact();
-        } catch (ArithmeticException e) {
-            throw new BusinessException(
-                    "INVALID_TOKEN_AMOUNT",
-                    "환불 가능한 토큰 수량이 올바르지 않습니다.",
-                    HttpStatus.BAD_REQUEST
-            );
-        }
-    }
-
-    private Long tokenToCash(BigDecimal tokenAmount) {
-        return tokenAmount.multiply(CASH_PER_TOKEN).longValueExact();
     }
 
     private String currentPeriod() {

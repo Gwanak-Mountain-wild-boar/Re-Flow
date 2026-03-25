@@ -4,7 +4,7 @@
 -- [테스트 계정 정보] password: password / pin: 123456 (BCrypt)
 --
 -- [검증 시나리오]
---   POST /fds/batch/analyze?period=202603 실행 후 fds_log 확인
+--   POST /fds/batch/analyze?period=202602 실행 후 fds_log 확인
 --
 -- [시나리오별 탐지 조건]
 --   user 60001 → STORE_CONCENTRATION  (동일 가맹점 집중 + 소진율 90%)
@@ -158,7 +158,7 @@ ON CONFLICT (user_id) DO NOTHING;
 
 
 -- ============================================================
--- 3. DISTRIBUTION transactions (period=202603)
+-- 3. DISTRIBUTION transactions (period=202602)
 --    월 지급액 설정 → monthly_allowance_used_ratio 계산 기준
 -- ============================================================
 INSERT INTO transactions (transaction_id, sender_id, receiver_id,
@@ -195,7 +195,7 @@ ON CONFLICT (transaction_id) DO NOTHING;
 
 
 -- ============================================================
--- 4. PAYMENT transactions (period=202603)
+-- 4. PAYMENT transactions (period=202602)
 -- ============================================================
 
 -- ----------------------------------------------------------
