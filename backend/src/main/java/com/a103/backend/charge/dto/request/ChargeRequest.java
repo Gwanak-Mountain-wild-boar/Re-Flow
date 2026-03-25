@@ -1,24 +1,20 @@
 package com.a103.backend.charge.dto.request;
 
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Positive;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Getter
 @NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class ChargeRequest {
 
     @NotNull
     private Integer accountId;
 
     @NotNull
-    @Positive
     private Long amount;
-
-    @NotBlank
-    @Pattern(regexp = "^\\d{6}$", message = "period must be in yyyymm format")
-    private String period;
 }
