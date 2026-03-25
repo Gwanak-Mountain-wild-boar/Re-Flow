@@ -25,11 +25,11 @@ public class SettlementProcessor implements ItemProcessor<PaymentSummary, Transa
     @Override
     public Transaction process(PaymentSummary summary) throws Exception {
         // 가맹점 지갑 주소 조회
-        String merchantAddress = accountRepository.findWalletAddressById(summary.storeId());
+        String merchantAddress = accountRepository.findWalletAddressById(summary.getStoreId());
 
         // 1단계: 정산 요청
         RequestSettlementResponse requestResponse = blockchainManagerService
-                .requestSettlement(merchantAddress, BigInteger.valueOf(summary.totalTokenAmount().longValue()));
+                .requestSettlement(merchantAddress, BigInteger.valueOf(summary.getTotalTokenAmount().longValue()));
 
         // 2단계: 정산 승인
         blockchainManagerService.approveSettlement(requestResponse.getSettlementId());
@@ -42,10 +42,10 @@ public class SettlementProcessor implements ItemProcessor<PaymentSummary, Transa
                 .format(DateTimeFormatter.ofPattern("yyyyMM"));
 
         return Transaction.builder()
-                .senderId(summary.storeId())
+                .senderId(summary.getStoreId())
                 .receiverId(null)
                 .transactionType(Transaction.TransactionType.SETTLEMENT)
-                .tokenAmount(summary.totalTokenAmount())
+                .tokenAmount(summary.getTotalTokenAmount())
                 .period(period)
                 .idempotencyKey(UUID.randomUUID().toString())
                 .onchainTxHash(payResponse.getTransactionHash())
