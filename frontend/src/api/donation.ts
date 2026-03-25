@@ -1,5 +1,5 @@
 import api from '@/api/axios';
-import type { BaseResponse, ListResponse } from '@/types/api';
+import type { BaseResponse, PageResponse } from '@/types/api';
 import type { DonationDetail, DonationHistoryItem } from '@/types/donation';
 
 // ---------------------------------------------------------------------------
@@ -44,8 +44,18 @@ export async function postDonation(req: DonateRequest): Promise<DonateResponse> 
   return res.data;
 }
 
-export const getDonationHistory = async () => {
-  const response = await api.get<ListResponse<DonationHistoryItem>>('/api/donation/history');
+export interface DonationHistoryParams {
+  page?: number;
+  size?: number;
+}
+
+export const getDonationHistory = async (params: DonationHistoryParams = {}) => {
+  const response = await api.get<PageResponse<DonationHistoryItem>>('/api/donation/history', {
+    params: {
+      page: params.page ?? 0,
+      size: params.size ?? 10,
+    },
+  });
   return response.data;
 };
 

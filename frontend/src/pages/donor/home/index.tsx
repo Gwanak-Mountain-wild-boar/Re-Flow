@@ -178,7 +178,7 @@ export default function DonorHomePage() {
             borderRadius: 'var(--radius-button)',
             height: 56,
           }}
-          onClick={() => navigate('/donor?view=stats')}
+          onClick={() => navigate('/donor/history')}
         >
           <span
             style={{

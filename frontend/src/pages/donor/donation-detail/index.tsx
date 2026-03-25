@@ -1,51 +1,105 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import PageShell from '@/components/page-shell';
 import Header from '@/components/header';
 import Card from '@/components/card';
 import Button from '@/components/button/button';
-import type { DonationStatus } from '@/types/donor';
-import { MOCK_DONATIONS } from '@/constants/mockData';
+import { getDonationDetail } from '@/api/donation';
 
-// ---------------------------------------------------------------------------
-// 상태 태그 클래스 매핑
-// ---------------------------------------------------------------------------
-const STATUS_TAG_CLASS: Record<DonationStatus, string> = {
-  '기부 완료': 'tag tag-done',
-  '분배 완료': 'tag tag-done',
-  '기부 취소': 'tag tag-cancel',
+const STATUS_LABEL: Record<string, string> = {
+  COMPLETED: '기부 완료',
+  PENDING: '처리 중',
+  CANCELED: '기부 취소',
 };
 
-// ---------------------------------------------------------------------------
-// Props
-// ---------------------------------------------------------------------------
+const STATUS_TAG_CLASS: Record<string, string> = {
+  COMPLETED: 'tag tag-done',
+  PENDING: 'tag tag-ongoing',
+  CANCELED: 'tag tag-cancel',
+};
+
 interface DonationDetailPageProps {
   id: string;
 }
 
-// ---------------------------------------------------------------------------
-// DonationDetailPage
-// ---------------------------------------------------------------------------
 export function DonationDetailPage({ id }: DonationDetailPageProps) {
   const navigate = useNavigate();
-  const [showTx, setShowTx] = useState(false);
+  const [showExtra, setShowExtra] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
+  const donationId = Number(id);
 
-  const donation = MOCK_DONATIONS.find((d) => d.id === id) ?? MOCK_DONATIONS[0];
+  const { data, isLoading, isError, error } = useQuery({
+    queryKey: ['donationDetail', donationId],
+    queryFn: () => getDonationDetail(donationId),
+    enabled: Number.isFinite(donationId) && donationId > 0,
+  });
 
-  const canCancel = donation.status === '기부 완료' || donation.status === '분배 완료';
+  const donation = data?.data;
+  const statusLabel = donation ? STATUS_LABEL[donation.status] ?? donation.status : '';
+  const statusClass = donation ? STATUS_TAG_CLASS[donation.status] ?? 'tag' : 'tag';
+  const canCancel = donation?.status === 'COMPLETED' || donation?.status === 'PENDING';
 
   const handleCancelConfirm = () => {
-    alert('기부가 취소되었습니다!');
-    navigate(-1);
+    alert('기부 취소 API는 아직 연결되지 않았습니다.');
+    setShowCancelModal(false);
   };
 
-  // 정보 행 데이터
+  if (!Number.isFinite(donationId) || donationId <= 0) {
+    return (
+      <PageShell>
+        <Header title="기부 상세" onBack={() => navigate(-1)} />
+        <div className="page-content">
+          <Card>
+            <p style={{ fontSize: 'var(--font-body)', color: 'var(--danger)' }}>
+              올바르지 않은 기부 ID입니다.
+            </p>
+          </Card>
+        </div>
+      </PageShell>
+    );
+  }
+
+  if (isLoading) {
+    return (
+      <PageShell>
+        <Header title="기부 상세" onBack={() => navigate(-1)} />
+        <div className="page-content">
+          <p
+            className="py-10 text-center"
+            style={{ fontSize: 'var(--font-body)', color: 'var(--muted-foreground)' }}
+          >
+            기부 상세를 불러오는 중입니다.
+          </p>
+        </div>
+      </PageShell>
+    );
+  }
+
+  if (isError || !donation) {
+    const message =
+      error instanceof Error ? error.message : '기부 상세 정보를 불러오지 못했습니다.';
+
+    return (
+      <PageShell>
+        <Header title="기부 상세" onBack={() => navigate(-1)} />
+        <div className="page-content">
+          <Card>
+            <p style={{ fontSize: 'var(--font-body)', color: 'var(--danger)' }}>{message}</p>
+          </Card>
+        </div>
+      </PageShell>
+    );
+  }
+
   const infoRows = [
-    { label: '기부 ID', value: donation.id },
-    { label: '기부 일시', value: donation.date },
-    { label: '기부 지역', value: donation.region },
-    { label: '기부 금액', value: `${donation.amountRFL.toFixed(3)} RFL` },
+    { label: '기부 ID', value: String(donation.donationId) },
+    { label: '기부 일시', value: donation.createdAt },
+    { label: '지역', value: donation.regionName ?? `지역 코드 ${donation.regionCode}` },
+    { label: '토큰 수량', value: `${donation.tokenAmount.toLocaleString()} TOK` },
+    ...(typeof donation.amount === 'number'
+      ? [{ label: '금액', value: `${donation.amount.toLocaleString()}원` }]
+      : []),
   ];
 
   return (
@@ -53,11 +107,7 @@ export function DonationDetailPage({ id }: DonationDetailPageProps) {
       <Header title="기부 상세" onBack={() => navigate(-1)} />
 
       <div className="page-content flex flex-col gap-4">
-        {/* ---------------------------------------------------------------- */}
-        {/* 기부 정보 카드                                                    */}
-        {/* ---------------------------------------------------------------- */}
         <Card>
-          {/* 카드 상단 */}
           <div className="mb-3 flex items-center justify-between">
             <span
               style={{
@@ -68,10 +118,9 @@ export function DonationDetailPage({ id }: DonationDetailPageProps) {
             >
               기부 정보
             </span>
-            <span className={STATUS_TAG_CLASS[donation.status]}>{donation.status}</span>
+            <span className={statusClass}>{statusLabel}</span>
           </div>
 
-          {/* 정보 행 목록 */}
           {infoRows.map((row, idx) => (
             <div
               key={row.label}
@@ -98,15 +147,11 @@ export function DonationDetailPage({ id }: DonationDetailPageProps) {
           ))}
         </Card>
 
-        {/* ---------------------------------------------------------------- */}
-        {/* 검증 정보 토글 카드                                               */}
-        {/* ---------------------------------------------------------------- */}
         <Card>
-          {/* 토글 버튼 */}
           <button
             type="button"
             className="flex w-full items-center justify-between"
-            onClick={() => setShowTx((prev) => !prev)}
+            onClick={() => setShowExtra((prev) => !prev)}
           >
             <span
               style={{
@@ -115,64 +160,42 @@ export function DonationDetailPage({ id }: DonationDetailPageProps) {
                 color: 'var(--foreground)',
               }}
             >
-              검증 정보 보기
+              추가 정보
             </span>
             <span style={{ fontSize: 'var(--font-caption)', color: 'var(--primary)' }}>
-              {showTx ? '접기' : '펼치기'}
+              {showExtra ? '닫기' : '보기'}
             </span>
           </button>
 
-          {/* 토글 콘텐츠 */}
-          {showTx && donation.txHash && (
-            <div
-              className="mt-3 pt-3"
-              style={{ borderTop: '1px solid var(--border)' }}
-            >
+          {showExtra && (
+            <div className="mt-3 pt-3" style={{ borderTop: '1px solid var(--border)' }}>
               <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>
-                txHash
+                상태
               </p>
-              <p
-                style={{
-                  fontFamily: 'monospace',
-                  fontSize: 'var(--font-caption)',
-                  color: 'var(--foreground)',
-                  wordBreak: 'break-all',
-                  marginTop: 4,
-                }}
-              >
-                {donation.txHash}
+              <p style={{ fontSize: 'var(--font-body)', color: 'var(--foreground)', marginTop: 4 }}>
+                {statusLabel}
               </p>
-              <p
-                style={{
-                  fontSize: 'var(--font-caption)',
-                  color: 'var(--muted-foreground)',
-                  marginTop: 8,
-                }}
-              >
-                {donation.date} (KST)
-              </p>
+              {donation.donationType && (
+                <p
+                  style={{
+                    fontSize: 'var(--font-caption)',
+                    color: 'var(--muted-foreground)',
+                    marginTop: 8,
+                  }}
+                >
+                  유형: {donation.donationType}
+                </p>
+              )}
             </div>
           )}
         </Card>
 
-        {/* ---------------------------------------------------------------- */}
-        {/* 기부 취소 영역 (기부 완료 / 분배 완료 상태만 표시)               */}
-        {/* ---------------------------------------------------------------- */}
         {canCancel && (
           <div className="flex flex-col gap-3">
-            {/* 안내 문구 */}
-            <div className="flex flex-col gap-1">
-              {donation.status === '분배 완료' && (
-                <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>
-                  일부 사용된 기부금은 미사용 잔여분만 반환됩니다.
-                </p>
-              )}
-              <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>
-                월말 정산 처리 후에는 취소가 불가합니다.
-              </p>
-            </div>
+            <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>
+              취소 버튼은 유지했고, 실제 취소 API는 아직 연결 전입니다.
+            </p>
 
-            {/* 기부 취소 버튼 */}
             <Button
               variant="danger"
               size="md"
@@ -185,9 +208,6 @@ export function DonationDetailPage({ id }: DonationDetailPageProps) {
         )}
       </div>
 
-      {/* ------------------------------------------------------------------ */}
-      {/* 취소 확인 모달 (중앙 모달 패턴)                                    */}
-      {/* ------------------------------------------------------------------ */}
       {showCancelModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/50"
@@ -215,14 +235,14 @@ export function DonationDetailPage({ id }: DonationDetailPageProps) {
                 marginBottom: 20,
               }}
             >
-              취소 시 기부금이 지갑으로 반환됩니다.
+              취소 기능은 아직 API 연결 전입니다.
             </p>
             <div className="grid grid-cols-2 gap-3">
               <Button variant="secondary" size="md" fullWidth onClick={() => setShowCancelModal(false)}>
                 닫기
               </Button>
               <Button variant="danger" size="md" fullWidth onClick={handleCancelConfirm}>
-                취소 확인
+                확인
               </Button>
             </div>
           </div>
@@ -231,3 +251,5 @@ export function DonationDetailPage({ id }: DonationDetailPageProps) {
     </PageShell>
   );
 }
+
+export default DonationDetailPage;
