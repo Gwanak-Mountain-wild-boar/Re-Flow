@@ -13,7 +13,6 @@ import lombok.NoArgsConstructor;
 public class PaymentRequest {
     private Integer storeUserId;
     private BigDecimal amount;
-    private String period;
     private String pinCode;
     private String paymentId;
 }

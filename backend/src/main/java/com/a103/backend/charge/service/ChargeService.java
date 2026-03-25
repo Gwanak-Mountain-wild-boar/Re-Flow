@@ -17,6 +17,9 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -27,6 +30,9 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 @Transactional
 public class ChargeService {
+
+    private static final ZoneId KOREA_ZONE = ZoneId.of("Asia/Seoul");
+    private static final DateTimeFormatter PERIOD_FORMATTER = DateTimeFormatter.ofPattern("yyyyMM");
 
     private final UserRepository userRepository;
     private final AccountRepository accountRepository;
@@ -103,7 +109,7 @@ public class ChargeService {
                     donor.getUserId(),
                     BigDecimal.valueOf(request.getAmount())
                             .divide(BigDecimal.valueOf(1000), 3, RoundingMode.DOWN),
-                    request.getPeriod(),
+                    currentPeriod(),
                     mintResult.getTransactionHash(),
                     idempotencyKey
             );
@@ -143,14 +149,6 @@ public class ChargeService {
             throw new BusinessException(
                     "INVALID_REQUEST",
                     "amount must be greater than 0",
-                    HttpStatus.BAD_REQUEST
-            );
-        }
-
-        if (request.getPeriod() == null || !request.getPeriod().matches("^\\d{6}$")) {
-            throw new BusinessException(
-                    "INVALID_REQUEST",
-                    "period must be in yyyymm format",
                     HttpStatus.BAD_REQUEST
             );
         }
@@ -231,5 +229,9 @@ public class ChargeService {
                     HttpStatus.INTERNAL_SERVER_ERROR
             );
         }
+    }
+
+    private String currentPeriod() {
+        return YearMonth.now(KOREA_ZONE).format(PERIOD_FORMATTER);
     }
 }
