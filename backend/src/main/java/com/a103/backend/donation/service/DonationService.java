@@ -7,6 +7,7 @@ import com.a103.backend.blockchain.dto.response.DonateTxResponse;
 import com.a103.backend.blockchain.service.BlockchainManagerService;
 import com.a103.backend.common.exception.BusinessException;
 import com.a103.backend.common.util.AfterCommitExecutor;
+import com.a103.backend.common.util.TokenUnitConverter;
 import com.a103.backend.statistic.service.StatisticsRedisService;
 import com.a103.backend.transaction.entity.Transaction;
 import com.a103.backend.transaction.repository.TransactionRepository;
@@ -15,6 +16,7 @@ import com.a103.backend.user.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.math.RoundingMode;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import lombok.RequiredArgsConstructor;
@@ -73,8 +75,9 @@ public class DonationService {
         validateAccountStatus(donorAccount, regionAccount);
         validateDonorWalletMatch(request.getDonor(), donorAccount.getWalletAddress());
 
-        BigInteger donationAmount = parseAmount(request.getAmount());
-        validateDonationAmount(donationAmount);
+        // 요청 amount 는 이제 "표시 토큰 문자열"로 해석
+        BigDecimal donationTokenAmount = parseDisplayTokenAmount(request.getAmount());
+        validateDonationAmount(donationTokenAmount);
 
         String lockToken = donationLockService.acquireDonationLock(donorId);
         if (lockToken == null) {
@@ -86,12 +89,12 @@ public class DonationService {
         }
 
         try {
-            validateOnChainBalance(donorAccount.getWalletAddress(), donationAmount);
+            validateOnChainBalance(donorAccount.getWalletAddress(), donationTokenAmount);
 
             DonateTxResponse txResult = executeOnChainDonation(
                     donorAccount.getWalletAddress(),
                     request.getRegionId(),
-                    donationAmount
+                    donationTokenAmount
             );
 
             Transaction savedTransaction;
@@ -99,7 +102,7 @@ public class DonationService {
                 savedTransaction = saveDonationTransaction(
                         donorId,
                         regionId,
-                        donationAmount,
+                        donationTokenAmount,
                         txResult.getTransactionHash(),
                         idempotencyKey
                 );
@@ -109,7 +112,7 @@ public class DonationService {
                         donorId,
                         donorAccount.getWalletAddress(),
                         regionId,
-                        donationAmount,
+                        donationTokenAmount,
                         txResult.getTransactionHash(),
                         idempotencyKey,
                         e
@@ -123,12 +126,14 @@ public class DonationService {
             }
 
             AfterCommitExecutor.run(() ->
+                    // 주의: 이 부분은 StatisticsRedisService가 long 기준이면 소수점 손실 가능
                     statisticsRedisService.increaseDonation(
                             regionId,
                             savedTransaction.getTokenAmount().longValue()
                     )
             );
 
+            // 현재 Controller / DTO 구조 유지
             return txResult;
 
         } finally {
@@ -198,9 +203,13 @@ public class DonationService {
         }
     }
 
-    private BigInteger parseAmount(String amount) {
+    /**
+     * request.amount 문자열을 "표시 토큰 수량"으로 파싱
+     * 예: "10.000"
+     */
+    private BigDecimal parseDisplayTokenAmount(String amount) {
         try {
-            return new BigInteger(amount);
+            return new BigDecimal(amount);
         } catch (Exception e) {
             throw new BusinessException(
                     "INVALID_DONATION_AMOUNT",
@@ -210,18 +219,34 @@ public class DonationService {
         }
     }
 
-    private void validateDonationAmount(BigInteger amount) {
-        if (amount == null || amount.compareTo(BigInteger.ZERO) <= 0) {
+    /**
+     * 표시 토큰 검증
+     * - 0보다 커야 함
+     * - 소수점 셋째 자리까지만 허용
+     */
+    private void validateDonationAmount(BigDecimal amount) {
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new BusinessException(
                     "INVALID_DONATION_AMOUNT",
                     "기부 수량은 0보다 커야 합니다.",
                     HttpStatus.BAD_REQUEST
             );
         }
+
+        if (amount.scale() > 3) {
+            throw new BusinessException(
+                    "INVALID_DONATION_AMOUNT",
+                    "기부 수량은 소수점 셋째 자리까지만 허용됩니다.",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
     }
 
-    private void validateOnChainBalance(String donorWalletAddress, BigInteger donationAmount) throws Exception {
+    private void validateOnChainBalance(String donorWalletAddress, BigDecimal donationTokenAmount) throws Exception {
         BigInteger currentBalance = blockchainManagerService.getDonorBalance(donorWalletAddress);
+        BigInteger requestedRaw = TokenUnitConverter.displayTokenToRaw(
+                donationTokenAmount.setScale(3, RoundingMode.DOWN)
+        );
 
         if (currentBalance == null) {
             throw new BusinessException(
@@ -231,7 +256,7 @@ public class DonationService {
             );
         }
 
-        if (currentBalance.compareTo(donationAmount) < 0) {
+        if (currentBalance.compareTo(requestedRaw) < 0) {
             throw new BusinessException(
                     "INSUFFICIENT_BALANCE",
                     "잔액이 부족합니다.",
@@ -243,13 +268,17 @@ public class DonationService {
     private DonateTxResponse executeOnChainDonation(
             String donorWalletAddress,
             long regionId,
-            BigInteger amount
+            BigDecimal amount
     ) throws Exception {
+
+        BigInteger rawAmount = TokenUnitConverter.displayTokenToRaw(
+                amount.setScale(3, RoundingMode.DOWN)
+        );
 
         DonateTxResponse response = blockchainManagerService.donateToRegion(
                 donorWalletAddress,
                 regionId,
-                amount
+                rawAmount
         );
 
         if (response == null || !response.isStatus()) {
@@ -274,7 +303,7 @@ public class DonationService {
     private Transaction saveDonationTransaction(
             Integer donorId,
             Integer regionId,
-            BigInteger amount,
+            BigDecimal amount,
             String txHash,
             String idempotencyKey
     ) {
@@ -282,7 +311,7 @@ public class DonationService {
                 .senderId(donorId)
                 .receiverId(regionId)
                 .transactionType(Transaction.TransactionType.DONATION)
-                .tokenAmount(new BigDecimal(amount))
+                .tokenAmount(amount.setScale(3, RoundingMode.DOWN))
                 .period(currentPeriod())
                 .onchainTxHash(txHash)
                 .idempotencyKey(idempotencyKey)
