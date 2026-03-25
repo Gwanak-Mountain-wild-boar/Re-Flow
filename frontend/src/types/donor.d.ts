@@ -15,3 +15,17 @@ export interface Donation {
   status: DonationStatus;
   txHash?: string;
 }
+
+export interface TokenFlowItem {
+  storeName: string;
+  category: string;
+  date: string;
+  amount: number; // KRW 단위
+  txHash: string;
+}
+
+export interface RegionSummary {
+  totalDonation: number; // 누적 기부금 (KRW)
+  storeCount: number; // 참여 가맹점
+  beneficiaryCount: number; // 수혜자 수
+}
