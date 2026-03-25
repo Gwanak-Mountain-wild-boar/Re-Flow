@@ -1,5 +1,5 @@
 import api from '@/api/axios';
-import type { BaseResponse, PageResponse } from '@/types/api';
+import type { PageResponse } from '@/types/api';
 import type { DonationDetail, DonationHistoryItem } from '@/types/donation';
 
 // ---------------------------------------------------------------------------
@@ -60,9 +60,7 @@ export const getDonationHistory = async (params: DonationHistoryParams = {}) => 
 };
 
 export const getDonationDetail = async (donationId: number) => {
-  const response = await api.get<BaseResponse<DonationDetail>>(
-    `/api/donation/history/${donationId}`
-  );
+  const response = await api.get<DonationDetail>(`/api/donation/history/${donationId}`);
   return response.data;
 };
 
