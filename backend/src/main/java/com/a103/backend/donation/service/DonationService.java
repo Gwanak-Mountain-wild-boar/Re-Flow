@@ -2,12 +2,13 @@ package com.a103.backend.donation.service;
 
 import com.a103.backend.account.entity.Account;
 import com.a103.backend.account.repository.AccountRepository;
-import com.a103.backend.blockchain.dto.request.DonateRequest;
 import com.a103.backend.blockchain.dto.response.DonateTxResponse;
 import com.a103.backend.blockchain.service.BlockchainManagerService;
 import com.a103.backend.common.exception.BusinessException;
+import com.a103.backend.common.security.CurrentUserProvider;
 import com.a103.backend.common.util.AfterCommitExecutor;
 import com.a103.backend.common.util.TokenUnitConverter;
+import com.a103.backend.donation.dto.request.DonationRequest;
 import com.a103.backend.statistic.service.StatisticsRedisService;
 import com.a103.backend.transaction.entity.Transaction;
 import com.a103.backend.transaction.repository.TransactionRepository;
@@ -22,7 +23,6 @@ import java.time.format.DateTimeFormatter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
 @Slf4j
@@ -37,14 +37,15 @@ public class DonationService {
     private final BlockchainManagerService blockchainManagerService;
     private final DonationLockService donationLockService;
     private final StatisticsRedisService statisticsRedisService;
+    private final CurrentUserProvider currentUserProvider;
 
     public DonateTxResponse donate(
-            Authentication authentication,
-            DonateRequest request,
+            String authorizationHeader,
+            DonationRequest request,
             String idempotencyKey
     ) throws Exception {
 
-        Integer donorId = extractUserId(authentication);
+        Integer donorId = currentUserProvider.getCurrentUserId(authorizationHeader);
 
         validateIdempotency(idempotencyKey);
 
@@ -73,9 +74,8 @@ public class DonationService {
 
         validateDonorRole(donor);
         validateAccountStatus(donorAccount, regionAccount);
-        validateDonorWalletMatch(request.getDonor(), donorAccount.getWalletAddress());
+        validateWalletExists(donorAccount);
 
-        // 요청 amount 는 이제 "표시 토큰 문자열"로 해석
         BigDecimal donationTokenAmount = parseDisplayTokenAmount(request.getAmount());
         validateDonationAmount(donationTokenAmount);
 
@@ -126,25 +126,17 @@ public class DonationService {
             }
 
             AfterCommitExecutor.run(() ->
-                    // 주의: 이 부분은 StatisticsRedisService가 long 기준이면 소수점 손실 가능
                     statisticsRedisService.increaseDonation(
                             regionId,
                             savedTransaction.getTokenAmount().longValue()
                     )
             );
 
-            // 현재 Controller / DTO 구조 유지
             return txResult;
 
         } finally {
             donationLockService.releaseDonationLock(donorId, lockToken);
         }
-    }
-
-    private Integer extractUserId(Authentication authentication) {
-//        CustomUserPrincipal principal = (CustomUserPrincipal) authentication.getPrincipal();
-//        return principal.getUserId();
-        return 10001;
     }
 
     private void validateIdempotency(String idempotencyKey) {
@@ -185,28 +177,16 @@ public class DonationService {
         }
     }
 
-    private void validateDonorWalletMatch(String requestDonorWallet, String actualDonorWallet) {
-        if (requestDonorWallet == null || requestDonorWallet.isBlank()) {
+    private void validateWalletExists(Account donorAccount) {
+        if (donorAccount.getWalletAddress() == null || donorAccount.getWalletAddress().isBlank()) {
             throw new BusinessException(
-                    "DONOR_WALLET_REQUIRED",
-                    "기부자 지갑 주소가 필요합니다.",
-                    HttpStatus.BAD_REQUEST
-            );
-        }
-
-        if (!actualDonorWallet.equalsIgnoreCase(requestDonorWallet)) {
-            throw new BusinessException(
-                    "DONOR_WALLET_MISMATCH",
-                    "요청한 기부자 지갑 주소가 로그인한 계정과 일치하지 않습니다.",
-                    HttpStatus.FORBIDDEN
+                    "DONOR_WALLET_NOT_FOUND",
+                    "기부자 지갑 주소가 존재하지 않습니다.",
+                    HttpStatus.NOT_FOUND
             );
         }
     }
 
-    /**
-     * request.amount 문자열을 "표시 토큰 수량"으로 파싱
-     * 예: "10.000"
-     */
     private BigDecimal parseDisplayTokenAmount(String amount) {
         try {
             return new BigDecimal(amount);
@@ -219,11 +199,6 @@ public class DonationService {
         }
     }
 
-    /**
-     * 표시 토큰 검증
-     * - 0보다 커야 함
-     * - 소수점 셋째 자리까지만 허용
-     */
     private void validateDonationAmount(BigDecimal amount) {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new BusinessException(

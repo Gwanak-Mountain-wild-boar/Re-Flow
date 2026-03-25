@@ -5,6 +5,7 @@ import com.a103.backend.account.repository.AccountRepository;
 import com.a103.backend.blockchain.dto.response.BlockchainTxResponse;
 import com.a103.backend.blockchain.service.BlockchainManagerService;
 import com.a103.backend.common.exception.BusinessException;
+import com.a103.backend.common.security.CurrentUserProvider;
 import com.a103.backend.common.util.TokenUnitConverter;
 import com.a103.backend.refund.dto.request.RefundRequest;
 import com.a103.backend.refund.dto.response.RefundResponse;
@@ -20,7 +21,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -36,14 +37,16 @@ public class RefundService {
     private final TransactionRepository transactionRepository;
     private final BlockchainManagerService blockchainManagerService;
     private final RefundLockService refundLockService;
+    private final CurrentUserProvider currentUserProvider;
+    private final PasswordEncoder passwordEncoder;
 
     public RefundResponse refund(
-            Authentication authentication,
+            String authorizationHeader,
             RefundRequest request,
             String idempotencyKey
     ) throws Exception {
 
-        Integer donorId = 10001;
+        Integer donorId = currentUserProvider.getCurrentUserId(authorizationHeader);
 
         validateIdempotency(idempotencyKey);
         validateRefundRequest(request);
@@ -156,7 +159,7 @@ public class RefundService {
     }
 
     private void validatePin(User donor, String pinCode) {
-        if (donor.getPinCodeHash() == null || !donor.getPinCodeHash().equals(pinCode)) {
+        if (donor.getPinCodeHash() == null || !passwordEncoder.matches(pinCode, donor.getPinCodeHash())) {
             throw new BusinessException(
                     "INVALID_PIN_CODE",
                     "핀번호가 일치하지 않습니다.",

@@ -5,6 +5,7 @@ import com.a103.backend.account.repository.AccountRepository;
 import com.a103.backend.blockchain.dto.response.SpendTxResponse;
 import com.a103.backend.blockchain.service.BlockchainManagerService;
 import com.a103.backend.common.exception.BusinessException;
+import com.a103.backend.common.security.CurrentUserProvider;
 import com.a103.backend.common.util.TokenUnitConverter;
 import com.a103.backend.payment.dto.redis.PaymentIntentRedisDto;
 import com.a103.backend.payment.dto.request.PaymentRequest;
@@ -20,7 +21,7 @@ import java.math.RoundingMode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 @Slf4j
@@ -43,9 +44,11 @@ public class PaymentService {
     private final PaymentLockService paymentLockService;
     private final PaymentIntentRedisService paymentIntentRedisService;
     private final PaymentIntentLockService paymentIntentLockService;
+    private final CurrentUserProvider currentUserProvider;
+    private final PasswordEncoder passwordEncoder;
 
-    public PaymentResponse pay(Authentication authentication, PaymentRequest request, String idempotencyKey) throws Exception {
-        Integer beneficiaryId = extractUserId(authentication);
+    public PaymentResponse pay(String authorizationHeader, PaymentRequest request, String idempotencyKey) throws Exception {
+        Integer beneficiaryId = currentUserProvider.getCurrentUserId(authorizationHeader);
         String period = request.getPeriod();
 
         validateIdempotency(idempotencyKey);
@@ -279,11 +282,6 @@ public class PaymentService {
         return intent;
     }
 
-    private Integer extractUserId(Authentication authentication) {
-        // TODO: JWT/Principal 연동 후 교체
-        return 10001;
-    }
-
     private void validateIdempotency(String idempotencyKey) {
         if (transactionRepository.existsByIdempotencyKey(idempotencyKey)) {
             throw new BusinessException(
@@ -295,7 +293,7 @@ public class PaymentService {
     }
 
     private void validatePin(User beneficiary, String pinCode) {
-        if (beneficiary.getPinCodeHash() == null || !beneficiary.getPinCodeHash().equals(pinCode)) {
+        if (beneficiary.getPinCodeHash() == null || !passwordEncoder.matches(pinCode, beneficiary.getPinCodeHash())) {
             throw new BusinessException(
                     "INVALID_PIN_CODE",
                     "핀번호가 일치하지 않습니다.",
