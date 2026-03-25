@@ -1,6 +1,5 @@
 package com.a103.backend.region.service;
 
-import com.a103.backend.auth.service.AuthException;
 import com.a103.backend.region.dto.response.RegionCodeResponse;
 import com.a103.backend.region.dto.response.SidoListResponse;
 import com.a103.backend.region.dto.response.SigunguItem;
@@ -23,11 +22,11 @@ public class RegionService {
         String[] parts = normalized.split(" ", 2);
 
         if (parts.length < 2) {
-            throw AuthException.invalidAddress();
+            throw RegionException.invalidAddress();
         }
 
         Region region = regionRepository.findBySidoAndSigungu(parts[0], parts[1])
-                .orElseThrow(AuthException::invalidAddress);
+                .orElseThrow(RegionException::invalidAddress);
 
         return new RegionCodeResponse(region.getRegionId());
     }
@@ -38,7 +37,7 @@ public class RegionService {
 
     public SigunguListResponse getSigungus(String sido) {
         if (sido == null || sido.isBlank()) {
-            throw AuthException.invalidAddress();
+            throw RegionException.invalidAddress();
         }
 
         List<SigunguItem> items = regionRepository.findBySidoOrderBySigungu(sido).stream()
