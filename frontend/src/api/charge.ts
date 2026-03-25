@@ -19,7 +19,7 @@ export async function postCharge(amount: number): Promise<ChargeResponse> {
   const idempotencyKey = crypto.randomUUID();
 
   const res = await api.post<ChargeResponse>(
-    '/charges',
+    '/api/charge',
     {
       accountId: userId,
       amount,

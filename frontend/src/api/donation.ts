@@ -32,7 +32,7 @@ export async function postDonation(req: DonateRequest): Promise<DonateResponse> 
   const idempotencyKey = crypto.randomUUID();
 
   const res = await api.post<DonateResponse>(
-    '/donations',
+    '/api/donations',
     {
       regionId: req.regionId,
       amount: String(req.amount),
