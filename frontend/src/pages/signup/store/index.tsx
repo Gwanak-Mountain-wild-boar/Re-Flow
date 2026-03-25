@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react';
+import axios from 'axios';
 import { MapPinned, Search } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { getRegionCodeByAddress } from '@/api/region';
+import { signupStore } from '@/api/auth';
 import Button from '@/components/button/button';
 import Header from '@/components/header';
+import { ROUTES } from '@/constants/routes';
 import {
   SignupFileField,
   SignupFormCard,
@@ -14,7 +18,7 @@ import {
 } from '@/pages/signup/components';
 
 const STORE_CATEGORY_OPTIONS = [
-  { label: '식당', value: 'restaurant' },
+  { label: '음식점', value: 'restaurant' },
   { label: '카페', value: 'cafe' },
   { label: '마트', value: 'mart' },
   { label: '편의점', value: 'convenience' },
@@ -23,6 +27,11 @@ const STORE_CATEGORY_OPTIONS = [
 
 const DAUM_POSTCODE_SCRIPT_ID = 'daum-postcode-script';
 const DAUM_POSTCODE_SCRIPT_SRC = '//t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+
+interface SignupErrorResponse {
+  isSuccess?: boolean;
+  message?: string;
+}
 
 declare global {
   interface Window {
@@ -42,6 +51,22 @@ declare global {
     };
   }
 }
+
+const getSignupErrorMessage = (error: unknown) => {
+  if (!axios.isAxiosError<SignupErrorResponse>(error)) {
+    return '회원가입 중 오류가 발생했습니다.';
+  }
+
+  if (error.response?.data.message) {
+    return error.response.data.message;
+  }
+
+  if (error.code === 'ERR_NETWORK') {
+    return '서버에 연결할 수 없습니다. 백엔드 실행 상태와 CORS 설정을 확인해주세요.';
+  }
+
+  return '회원가입 중 오류가 발생했습니다.';
+};
 
 function loadDaumPostcodeScript() {
   return new Promise<void>((resolve, reject) => {
@@ -86,9 +111,12 @@ export default function SignupStorePage() {
   const [zipcode, setZipcode] = useState('');
   const [account, setAccount] = useState('');
   const [pin, setPin] = useState('');
+  const [documentFile, setDocumentFile] = useState<File | undefined>();
   const [documentName, setDocumentName] = useState('');
   const [isAddressSearchReady, setIsAddressSearchReady] = useState(false);
   const [addressSearchError, setAddressSearchError] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -101,7 +129,7 @@ export default function SignupStorePage() {
       })
       .catch(() => {
         if (mounted) {
-          setAddressSearchError('주소 검색 서비스를 불러오지 못했습니다. 직접 입력은 가능합니다.');
+          setAddressSearchError('주소 검색 스크립트를 불러오지 못했습니다. 직접 입력하거나 새로고침 후 다시 시도해주세요.');
         }
       });
 
@@ -132,29 +160,73 @@ export default function SignupStorePage() {
         },
       }).open();
     } catch {
-      setAddressSearchError('주소 검색 팝업을 열지 못했습니다. 잠시 후 다시 시도해주세요.');
+      setAddressSearchError('주소 검색을 열지 못했습니다. 잠시 후 다시 시도해주세요.');
+    }
+  };
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    const trimmedEmail = email.trim();
+    const trimmedName = name.trim();
+    const trimmedAddress = address.trim();
+    const trimmedAccount = account.trim();
+    const trimmedPin = pin.trim();
+
+    if (!trimmedEmail || !password || !trimmedName || !category || !trimmedAddress || !trimmedAccount || !trimmedPin) {
+      setErrorMessage('필수 항목을 모두 입력해주세요.');
+      return;
+    }
+
+    if (!documentFile) {
+      setErrorMessage('증빙 서류 파일을 첨부해주세요.');
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      setErrorMessage('');
+
+      const regionCodeResponse = await getRegionCodeByAddress(trimmedAddress);
+
+      const formData = new FormData();
+      formData.append('email', trimmedEmail);
+      formData.append('password', password);
+      formData.append('name', trimmedName);
+      formData.append('category', category);
+      formData.append('regionCode', String(regionCodeResponse.regionCode));
+      formData.append('account', trimmedAccount);
+      formData.append('pin', trimmedPin);
+      formData.append('document', documentFile);
+
+      await signupStore(formData);
+      navigate(ROUTES.LOGIN, { replace: true });
+    } catch (error) {
+      setErrorMessage(getSignupErrorMessage(error));
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   return (
     <div className="page">
       <div className="app-screen">
-        <Header title="소상공인 회원가입" onBack={() => navigate(-1)} />
+        <Header title="가맹점 회원가입" onBack={() => navigate(-1)} />
 
         <SignupPageShell>
           <SignupSectionTitle
-            title="가맹점 정보를 등록해주세요"
-            description="주소 검색으로 도로명 주소를 선택하고, 이후 단계에서 지역 코드로 변환해 전송하는 흐름입니다"
+            title="가맹점 정보를 입력해주세요"
+            description="주소를 기준으로 지역 코드를 조회한 뒤, 서류와 함께 가맹점 가입 요청을 보냅니다."
           />
 
-          <form className="space-y-6" onSubmit={(event) => event.preventDefault()}>
+          <form className="space-y-6" onSubmit={handleSubmit}>
             <SignupFormCard>
               <SignupTextField
                 label="이메일"
                 type="email"
                 value={email}
                 onChange={setEmail}
-                placeholder="이메일을 입력해주세요"
+                placeholder="이메일 주소를 입력해주세요"
               />
               <SignupTextField
                 label="비밀번호"
@@ -170,10 +242,10 @@ export default function SignupStorePage() {
                 placeholder="상호명을 입력해주세요"
               />
               <SignupSelectField
-                label="업종"
+                label="카테고리"
                 value={category}
                 onChange={setCategory}
-                placeholder="업종을 선택해주세요"
+                placeholder="카테고리를 선택해주세요"
                 options={STORE_CATEGORY_OPTIONS}
               />
 
@@ -191,7 +263,7 @@ export default function SignupStorePage() {
                     <input
                       value={address}
                       onChange={(event) => setAddress(event.target.value)}
-                      placeholder="도로명 주소를 입력하거나 검색해주세요"
+                      placeholder="가맹점 주소를 입력해주세요"
                       className="input-base h-12 rounded-2xl px-4 pl-11 text-[15px]"
                     />
                   </div>
@@ -213,39 +285,42 @@ export default function SignupStorePage() {
                   className="input-base h-12 rounded-2xl px-4 text-[15px]"
                 />
                 <p style={{ fontSize: 'var(--font-caption)', color: addressSearchError ? 'var(--danger)' : 'var(--muted-foreground)' }}>
-                  {addressSearchError || '선택한 주소를 기준으로 실제 요청 직전에 region_code로 변환하는 흐름입니다'}
+                  {addressSearchError || '제출 시 입력한 주소를 기반으로 regionCode를 자동 조회합니다.'}
                 </p>
               </div>
 
               <SignupTextField
-                label="정산 계좌번호"
+                label="계좌번호"
                 value={account}
                 onChange={setAccount}
-                placeholder="정산 받을 계좌번호를 입력해주세요"
+                placeholder="정산받을 계좌번호를 입력해주세요"
               />
               <SignupTextField
-                label="PIN 번호"
+                label="PIN 비밀번호"
                 value={pin}
                 onChange={setPin}
-                placeholder="가맹점용 PIN을 입력해주세요"
+                placeholder="6자리 PIN을 입력해주세요"
                 inputMode="numeric"
-                helperText="정산 및 결제 승인 확인용 PIN입니다"
+                helperText={errorMessage || '정산 승인 등에 사용할 6자리 PIN을 설정해주세요.'}
               />
               <SignupFileField
-                label="사업자 증빙서류"
+                label="증빙 서류 파일"
                 fileName={documentName}
                 accept=".pdf,.jpg,.jpeg,.png"
-                helperText="사업자등록증 등 가맹점 확인 서류를 첨부하는 자리입니다"
-                onChange={(file) => setDocumentName(file?.name ?? '')}
+                helperText="사업자 등록증 등 증빙 서류 파일을 첨부해주세요."
+                onChange={(file) => {
+                  setDocumentFile(file);
+                  setDocumentName(file?.name ?? '');
+                }}
               />
             </SignupFormCard>
 
             <SignupInfoBanner>
-              주소 검색 버튼으로 선택한 도로명 주소와 우편번호를 채우고, 실제 API 연결 시에는 이 주소를 기준으로 지역 코드를 계산해서 보내면 됩니다.
+              주소가 정확해야 올바른 지역 코드가 조회됩니다. 카테고리 값은 백엔드에 등록된 가맹점 카테고리와 일치해야 합니다.
             </SignupInfoBanner>
 
-            <Button type="submit" size="lg" fullWidth>
-              가입하기
+            <Button type="submit" size="lg" fullWidth disabled={isSubmitting}>
+              {isSubmitting ? '가입 중...' : '회원가입'}
             </Button>
           </form>
         </SignupPageShell>

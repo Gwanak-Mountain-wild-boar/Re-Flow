@@ -149,7 +149,7 @@ export function PaymentHistoryPage() {
             style={{
               fontSize: 'var(--font-h2)',
               fontWeight: 'var(--weight-bold)',
-              color: 'var(--danger)',
+              color: 'var(--foreground)',
               marginTop: 4,
             }}
           >

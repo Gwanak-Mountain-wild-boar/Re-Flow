@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Card from '@/components/card';
 import Button from '@/components/button/button';
+import { postDonation } from '@/api/donation';
+import { getRegionCodeByAddress } from '@/api/region';
 
 // ---------------------------------------------------------------------------
 // 지역 데이터 상수 (고정값이므로 mockData.ts가 아닌 이 파일에 선언)
@@ -86,13 +89,14 @@ export function DonateModal({ onClose }: DonateModalProps) {
   const [selectedSido, setSelectedSido] = useState('');
   const [selectedSigungu, setSelectedSigungu] = useState('');
   const [amountInput, setAmountInput] = useState('');
+  const queryClient = useQueryClient();
 
   // 파생 값
   const region =
     selectedSido && selectedSigungu ? `${selectedSido} ${selectedSigungu}` : '';
-  const amountKRW = Number(amountInput.replace(/,/g, '')) || 0;
-  const amountRFL = (amountKRW / 1000).toFixed(3);
-  const canDonate = !!region && amountKRW > 0;
+  const amountRFL = Number(amountInput.replace(/,/g, '')) || 0;
+  const amountKRW = amountRFL * 1000;
+  const canDonate = !!region && amountRFL > 0;
   const regionStats = REGION_STATS[region] ?? null;
 
   // 시/도 변경 시 시/군/구 초기화
@@ -112,16 +116,35 @@ export function DonateModal({ onClose }: DonateModalProps) {
   };
 
   // 빠른 선택 버튼
-  const QUICK_AMOUNTS = [10_000, 30_000, 50_000];
+  const QUICK_AMOUNTS = [10, 30, 50];
 
   const handleQuickAmount = (amount: number) => {
-    setAmountInput(amount.toLocaleString());
+    setAmountInput(String(amount));
   };
 
-  // 기부 실행 (Mock)
+  const donateMutation = useMutation({
+    mutationFn: async () => {
+      const { regionCode } = await getRegionCodeByAddress(
+        `${selectedSido} ${selectedSigungu}`,
+      );
+      return postDonation({ regionId: regionCode, amount: amountRFL * 1000 });
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['walletBalance'] });
+      const txHash = data.data?.transactionHash;
+      alert(`기부 완료${txHash ? `\ntxHash: ${txHash}` : ''}`);
+      onClose();
+    },
+    onError: (err: unknown) => {
+      const msg =
+        (err as any)?.response?.data?.message ?? '기부에 실패했습니다. 다시 시도해주세요.';
+      alert(msg);
+    },
+  });
+
   const handleDonate = () => {
-    alert('기부가 완료되었습니다!');
-    onClose();
+    if (!canDonate) return;
+    donateMutation.mutate();
   };
 
   return (
@@ -309,14 +332,14 @@ export function DonateModal({ onClose }: DonateModalProps) {
                 className="absolute right-4 top-1/2 -translate-y-1/2"
                 style={{ fontSize: 'var(--font-body)', color: 'var(--muted-foreground)' }}
               >
-                원
+                RFL
               </span>
             </div>
 
-            {/* RFL 환산 (금액 > 0일 때만 표시) */}
-            {amountKRW > 0 && (
+            {/* 원화 환산 (금액 > 0일 때만 표시) */}
+            {amountRFL > 0 && (
               <p style={{ fontSize: 'var(--font-caption)', color: 'var(--primary)' }}>
-                → {amountRFL} RFL 발급 예정
+                → {amountKRW.toLocaleString()}원 기부
               </p>
             )}
 
@@ -325,12 +348,12 @@ export function DonateModal({ onClose }: DonateModalProps) {
               {QUICK_AMOUNTS.map((amount) => (
                 <Button
                   key={amount}
-                  variant={amountKRW === amount ? 'primary' : 'ghost'}
+                  variant={amountRFL === amount ? 'primary' : 'ghost'}
                   size="sm"
                   fullWidth
                   onClick={() => handleQuickAmount(amount)}
                 >
-                  {(amount / 10_000).toLocaleString()}만원
+                  {amount} RFL
                 </Button>
               ))}
             </div>
@@ -343,10 +366,14 @@ export function DonateModal({ onClose }: DonateModalProps) {
             variant="primary"
             size="md"
             fullWidth
-            disabled={!canDonate}
+            disabled={!canDonate || donateMutation.isPending}
             onClick={handleDonate}
           >
-            {canDonate ? `${amountKRW.toLocaleString()}원 기부하기` : '지역과 금액을 선택해주세요'}
+            {donateMutation.isPending
+              ? '처리 중...'
+              : canDonate
+                ? `${amountRFL} RFL 기부하기`
+                : '지역과 금액을 선택해주세요'}
           </Button>
         </div>
       </div>

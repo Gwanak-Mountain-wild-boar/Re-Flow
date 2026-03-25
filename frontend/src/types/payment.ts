@@ -1,12 +1,42 @@
-export interface PaymentRequest {
-  storeId: number;
-  amount: number;
-  pin: string;
+export interface PaymentHistoryItem {
+  id: string;
+  date: string;
+  merchantId: string;
+  amountRFL: number;
 }
 
-export interface PaymentHistoryItem {
-  id: number;
-  storeName: string;
-  amount: number;
-  createdAt: string;
+export interface CreatePaymentResponse {
+  paymentId: string;
+  qrToken:   string;
+  expiredAt: string; // ISO 8601
 }
+
+export interface PaymentStatusResponse {
+  status: 'pending' | 'completed' | 'expired';
+}
+
+/** @deprecated Use PaymentStatusResponse */
+export type PaymentStatus = PaymentStatusResponse;
+
+export interface QrPayload {
+  storeUserId: number;
+  storeName:   string;
+  amount:      number; // KRW 단위
+  exp:         number; // Unix timestamp (초)
+}
+
+export type PaymentErrorCode =
+  | 'INSUFFICIENT_BALANCE'
+  | 'EXPIRED_QR'
+  | 'ALREADY_USED'
+  | 'INVALID_TOKEN'
+  | 'INVALID_PIN'
+  | 'UNKNOWN';
+
+/** @deprecated Use PaymentErrorCode */
+export type PaymentErrorType =
+  | 'insufficient_balance'
+  | 'expired'
+  | 'already_used'
+  | 'invalid_token'
+  | 'unknown';
