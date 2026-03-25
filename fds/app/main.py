@@ -333,7 +333,6 @@ def _save_fds_log(engine: Engine, transaction_id: int, action: str) -> None:
         VALUES (:tx_id, :status, :detected_at)
         ON CONFLICT (transaction_id) DO UPDATE SET
             status = EXCLUDED.status,
-            created_at = EXCLUDED.created_at
     """
     )
 
