@@ -1,30 +1,54 @@
 package com.a103.backend.batch.step.processor;
 
+import com.a103.backend.account.repository.AccountRepository;
 import com.a103.backend.batch.dto.PaymentSummary;
+import com.a103.backend.blockchain.dto.response.RequestSettlementResponse;
+import com.a103.backend.blockchain.dto.response.SettlementTxResponse;
+import com.a103.backend.blockchain.service.BlockchainManagerService;
 import com.a103.backend.transaction.entity.Transaction;
+import lombok.RequiredArgsConstructor;
 import org.springframework.batch.item.ItemProcessor;
 import org.springframework.stereotype.Component;
 
+import java.math.BigInteger;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 
 @Component
+@RequiredArgsConstructor
 public class SettlementProcessor implements ItemProcessor<PaymentSummary, Transaction> {
 
+    private final BlockchainManagerService blockchainManagerService;
+    private final AccountRepository accountRepository;
+
     @Override
-    public Transaction process(PaymentSummary summary) {
+    public Transaction process(PaymentSummary summary) throws Exception {
+        // 가맹점 지갑 주소 조회
+        String merchantAddress = accountRepository.findWalletAddressById(summary.getStoreId());
+
+        // 1단계: 정산 요청
+        RequestSettlementResponse requestResponse = blockchainManagerService
+                .requestSettlement(merchantAddress, BigInteger.valueOf(summary.getTotalTokenAmount().longValue()));
+
+        // 2단계: 정산 승인
+        blockchainManagerService.approveSettlement(requestResponse.getSettlementId());
+
+        // 3단계: 토큰 소각
+        SettlementTxResponse payResponse = blockchainManagerService
+                .paySettlement(requestResponse.getSettlementId());
+
         String period = YearMonth.now().minusMonths(1)
                 .format(DateTimeFormatter.ofPattern("yyyyMM"));
 
         return Transaction.builder()
-                .senderId(summary.storeId())
+                .senderId(summary.getStoreId())
                 .receiverId(null)
                 .transactionType(Transaction.TransactionType.SETTLEMENT)
-                .tokenAmount(summary.totalTokenAmount())
+                .tokenAmount(summary.getTotalTokenAmount())
                 .period(period)
                 .idempotencyKey(UUID.randomUUID().toString())
-                .onchainTxHash("") // 블록체인 연동 후 채울 예정
+                .onchainTxHash(payResponse.getTransactionHash())
                 .build();
     }
 }

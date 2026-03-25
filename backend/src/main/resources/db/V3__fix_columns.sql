@@ -23,10 +23,9 @@ CREATE TYPE fds_status AS ENUM (
 );
 
 CREATE TYPE transaction_type AS ENUM (
-    'ISSUANCE',
-    'EXCHANGE',
+    'CHARGE',
+    'REFUND',
     'DONATION',
-    'DONATION_CANCELLATION',
     'PAYMENT',
     'DISTRIBUTION',
     'CARRYOVER',
@@ -99,7 +98,7 @@ CREATE TABLE transactions (
     sender_id             INT NULL,
     receiver_id           INT NULL,
     transaction_type      transaction_type NOT NULL,
-    token_amount                BIGINT NOT NULL,
+    token_amount          NUMERIC(8,3) NOT NULL,    -- 얘 지금 3번째 수정하는거같은데 왜 자꾸 돌아오는거야
     period                CHAR(6) NOT NULL,         -- yyyymm
     onchain_tx_hash       VARCHAR(120) NULL,
     idempotency_key       VARCHAR(64) NULL,
@@ -142,3 +141,6 @@ CREATE TABLE fds_log (
         FOREIGN KEY (transaction_id)
             REFERENCES transactions(transaction_id)
 );
+
+ALTER TABLE users
+    ADD COLUMN bank_account VARCHAR(30);

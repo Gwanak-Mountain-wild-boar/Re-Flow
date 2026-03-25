@@ -3,6 +3,7 @@ data/
 
 # 학습된 모델 (용량 큰 바이너리)
 models/
+!models/*.h5
 
 # Python
 __pycache__/
@@ -12,6 +13,7 @@ __pycache__/
 venv/
 .env
 .env.*
+!.env.example
 *.egg-info/
 
 # IDEs
