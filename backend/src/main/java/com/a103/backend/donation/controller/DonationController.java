@@ -9,7 +9,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -25,13 +24,13 @@ public class DonationController {
     )
     @PostMapping
     public ResponseEntity<ApiResponse<DonateTxResponse>> donate(
+            @RequestHeader("Authorization") String authorizationHeader,
             @RequestHeader("Idempotency-Key") String idempotencyKey,
-            Authentication authentication,
             @RequestBody DonateRequest request
     ) {
         try {
             DonateTxResponse response =
-                    donationService.donate(authentication, request, idempotencyKey);
+                    donationService.donate(authorizationHeader, request, idempotencyKey);
 
             return ResponseEntity.status(HttpStatus.CREATED)
                     .body(ApiResponse.ok(response));
