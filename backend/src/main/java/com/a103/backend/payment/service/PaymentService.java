@@ -18,6 +18,9 @@ import jakarta.transaction.Transactional;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.RoundingMode;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -34,6 +37,8 @@ public class PaymentService {
      * 500.000 토큰 = 500,000원
      */
     private static final BigDecimal SINGLE_PAYMENT_LIMIT_TOKEN = new BigDecimal("500.000");
+    private static final ZoneId KOREA_ZONE = ZoneId.of("Asia/Seoul");
+    private static final DateTimeFormatter PERIOD_FORMATTER = DateTimeFormatter.ofPattern("yyyyMM");
 
     private final AccountRepository accountRepository;
     private final UserRepository userRepository;
@@ -49,7 +54,7 @@ public class PaymentService {
 
     public PaymentResponse pay(String authorizationHeader, PaymentRequest request, String idempotencyKey) throws Exception {
         Integer beneficiaryId = currentUserProvider.getCurrentUserId(authorizationHeader);
-        String period = request.getPeriod();
+        String period = currentPeriod();
 
         validateIdempotency(idempotencyKey);
         validatePaymentAmount(request.getAmount());
@@ -477,5 +482,9 @@ public class PaymentService {
                     rollbackEx
             );
         }
+    }
+
+    private String currentPeriod() {
+        return YearMonth.now(KOREA_ZONE).format(PERIOD_FORMATTER);
     }
 }
