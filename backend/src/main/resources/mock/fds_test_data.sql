@@ -4,7 +4,7 @@
 -- [테스트 계정 정보] password: password / pin: 123456 (BCrypt)
 --
 -- [검증 시나리오]
---   POST /fds/batch/analyze?period=202603 실행 후 fds_log 확인
+--   POST /fds/batch/analyze?period=202602 실행 후 fds_log 확인
 --
 -- [시나리오별 탐지 조건]
 --   user 60001 → STORE_CONCENTRATION  (동일 가맹점 집중 + 소진율 90%)
@@ -158,7 +158,7 @@ ON CONFLICT (user_id) DO NOTHING;
 
 
 -- ============================================================
--- 3. DISTRIBUTION transactions (period=202603)
+-- 3. DISTRIBUTION transactions (period=202602)
 --    월 지급액 설정 → monthly_allowance_used_ratio 계산 기준
 -- ============================================================
 INSERT INTO transactions (transaction_id, sender_id, receiver_id,
@@ -168,34 +168,34 @@ OVERRIDING SYSTEM VALUE
 VALUES
     -- 지역(60000) → user 60001 : 5일 전 지급 (STORE_CONCENTRATION용)
     (301, 60000, 60001,
-     'DISTRIBUTION', 50000.000, '202603',
+     'DISTRIBUTION', 50000.000, '202602',
      NULL, 'idem-dist-301-fds', CURRENT_TIMESTAMP - INTERVAL '5 days'),
 
     -- 지역(60000) → user 60002 : 2일 전 지급 (FAST_DRAIN용, days_since_grant≈2)
     (302, 60000, 60002,
-     'DISTRIBUTION', 50000.000, '202603',
+     'DISTRIBUTION', 50000.000, '202602',
      NULL, 'idem-dist-302-fds', CURRENT_TIMESTAMP - INTERVAL '2 days'),
 
     -- 지역(60000) → user 60003 : 2일 전 지급 (COLLUSION용, days_since_grant≈2)
     (303, 60000, 60003,
-     'DISTRIBUTION', 200000.000, '202603',
+     'DISTRIBUTION', 200000.000, '202602',
      NULL, 'idem-dist-303-fds', CURRENT_TIMESTAMP - INTERVAL '2 days'),
 
     -- 지역(60000) → user 60004 : 2시간 전 지급 (ABNORMAL_FREQUENCY용)
     (304, 60000, 60004,
-     'DISTRIBUTION', 50000.000, '202603',
+     'DISTRIBUTION', 50000.000, '202602',
      NULL, 'idem-dist-304-fds', CURRENT_TIMESTAMP - INTERVAL '2 hours'),
 
     -- 지역(60000) → user 60005 : 10일 전 지급 (NORMAL용)
     (305, 60000, 60005,
-     'DISTRIBUTION', 50000.000, '202603',
+     'DISTRIBUTION', 50000.000, '202602',
      NULL, 'idem-dist-305-fds', CURRENT_TIMESTAMP - INTERVAL '10 days')
 
 ON CONFLICT (transaction_id) DO NOTHING;
 
 
 -- ============================================================
--- 4. PAYMENT transactions (period=202603)
+-- 4. PAYMENT transactions (period=202602)
 -- ============================================================
 
 -- ----------------------------------------------------------
@@ -209,14 +209,14 @@ INSERT INTO transactions (transaction_id, sender_id, receiver_id,
                           onchain_tx_hash, idempotency_key, created_at)
 OVERRIDING SYSTEM VALUE
 VALUES
-    (401, 60001, 60007, 'PAYMENT', 10000.000, '202603',
-     NULL, 'idem-pay-401-fds', '2026-03-05 10:00:00'),
-    (402, 60001, 60007, 'PAYMENT', 12000.000, '202603',
-     NULL, 'idem-pay-402-fds', '2026-03-10 14:00:00'),
-    (403, 60001, 60007, 'PAYMENT', 13000.000, '202603',
-     NULL, 'idem-pay-403-fds', '2026-03-15 11:00:00'),
-    (404, 60001, 60007, 'PAYMENT', 10000.000, '202603',
-     NULL, 'idem-pay-404-fds', '2026-03-19 16:00:00')
+    (401, 60001, 60007, 'PAYMENT', 10000.000, '202602',
+     NULL, 'idem-pay-401-fds', '2026-02-05 10:00:00'),
+    (402, 60001, 60007, 'PAYMENT', 12000.000, '202602',
+     NULL, 'idem-pay-402-fds', '2026-02-10 14:00:00'),
+    (403, 60001, 60007, 'PAYMENT', 13000.000, '202602',
+     NULL, 'idem-pay-403-fds', '2026-02-15 11:00:00'),
+    (404, 60001, 60007, 'PAYMENT', 10000.000, '202602',
+     NULL, 'idem-pay-404-fds', '2026-02-19 16:00:00')
 
 ON CONFLICT (transaction_id) DO NOTHING;
 
@@ -233,13 +233,13 @@ INSERT INTO transactions (transaction_id, sender_id, receiver_id,
                           onchain_tx_hash, idempotency_key, created_at)
 OVERRIDING SYSTEM VALUE
 VALUES
-    (405, 60002, 60007, 'PAYMENT', 12000.000, '202603',
+    (405, 60002, 60007, 'PAYMENT', 12000.000, '202602',
      NULL, 'idem-pay-405-fds', CURRENT_TIMESTAMP - INTERVAL '22 hours'),
-    (406, 60002, 60007, 'PAYMENT', 12000.000, '202603',
+    (406, 60002, 60007, 'PAYMENT', 12000.000, '202602',
      NULL, 'idem-pay-406-fds', CURRENT_TIMESTAMP - INTERVAL '20 hours'),
-    (407, 60002, 60007, 'PAYMENT', 12000.000, '202603',
+    (407, 60002, 60007, 'PAYMENT', 12000.000, '202602',
      NULL, 'idem-pay-407-fds', CURRENT_TIMESTAMP - INTERVAL '18 hours'),
-    (408, 60002, 60007, 'PAYMENT',  9000.000, '202603',
+    (408, 60002, 60007, 'PAYMENT',  9000.000, '202602',
      NULL, 'idem-pay-408-fds', CURRENT_TIMESTAMP - INTERVAL '16 hours')
 
 ON CONFLICT (transaction_id) DO NOTHING;
@@ -258,7 +258,7 @@ INSERT INTO transactions (transaction_id, sender_id, receiver_id,
                           onchain_tx_hash, idempotency_key, created_at)
 OVERRIDING SYSTEM VALUE
 VALUES
-    (409, 60003, 60007, 'PAYMENT', 150000.000, '202603',
+    (409, 60003, 60007, 'PAYMENT', 150000.000, '202602',
      NULL, 'idem-pay-409-fds', CURRENT_TIMESTAMP - INTERVAL '1 hour')
 
 ON CONFLICT (transaction_id) DO NOTHING;
@@ -275,17 +275,17 @@ INSERT INTO transactions (transaction_id, sender_id, receiver_id,
                           onchain_tx_hash, idempotency_key, created_at)
 OVERRIDING SYSTEM VALUE
 VALUES
-    (410, 60004, 60007, 'PAYMENT', 5000.000, '202603',
+    (410, 60004, 60007, 'PAYMENT', 5000.000, '202602',
      NULL, 'idem-pay-410-fds', CURRENT_TIMESTAMP - INTERVAL '50 minutes'),
-    (411, 60004, 60007, 'PAYMENT', 5000.000, '202603',
+    (411, 60004, 60007, 'PAYMENT', 5000.000, '202602',
      NULL, 'idem-pay-411-fds', CURRENT_TIMESTAMP - INTERVAL '42 minutes'),
-    (412, 60004, 60007, 'PAYMENT', 5000.000, '202603',
+    (412, 60004, 60007, 'PAYMENT', 5000.000, '202602',
      NULL, 'idem-pay-412-fds', CURRENT_TIMESTAMP - INTERVAL '35 minutes'),
-    (413, 60004, 60007, 'PAYMENT', 5000.000, '202603',
+    (413, 60004, 60007, 'PAYMENT', 5000.000, '202602',
      NULL, 'idem-pay-413-fds', CURRENT_TIMESTAMP - INTERVAL '27 minutes'),
-    (414, 60004, 60007, 'PAYMENT', 5000.000, '202603',
+    (414, 60004, 60007, 'PAYMENT', 5000.000, '202602',
      NULL, 'idem-pay-414-fds', CURRENT_TIMESTAMP - INTERVAL '20 minutes'),
-    (415, 60004, 60007, 'PAYMENT', 5000.000, '202603',
+    (415, 60004, 60007, 'PAYMENT', 5000.000, '202602',
      NULL, 'idem-pay-415-fds', CURRENT_TIMESTAMP - INTERVAL '10 minutes')
 
 ON CONFLICT (transaction_id) DO NOTHING;
@@ -302,14 +302,14 @@ INSERT INTO transactions (transaction_id, sender_id, receiver_id,
                           onchain_tx_hash, idempotency_key, created_at)
 OVERRIDING SYSTEM VALUE
 VALUES
-    (416, 60005, 60007, 'PAYMENT', 5000.000, '202603',
-     NULL, 'idem-pay-416-fds', '2026-03-05 10:00:00'),
-    (417, 60005, 60006, 'PAYMENT', 6000.000, '202603',
-     NULL, 'idem-pay-417-fds', '2026-03-10 14:00:00'),
-    (418, 60005, 60007, 'PAYMENT', 4000.000, '202603',
-     NULL, 'idem-pay-418-fds', '2026-03-15 11:00:00'),
-    (419, 60005, 60006, 'PAYMENT', 7000.000, '202603',
-     NULL, 'idem-pay-419-fds', '2026-03-19 16:00:00')
+    (416, 60005, 60007, 'PAYMENT', 5000.000, '202602',
+     NULL, 'idem-pay-416-fds', '2026-02-05 10:00:00'),
+    (417, 60005, 60006, 'PAYMENT', 6000.000, '202602',
+     NULL, 'idem-pay-417-fds', '2026-02-10 14:00:00'),
+    (418, 60005, 60007, 'PAYMENT', 4000.000, '202602',
+     NULL, 'idem-pay-418-fds', '2026-02-15 11:00:00'),
+    (419, 60005, 60006, 'PAYMENT', 7000.000, '202602',
+     NULL, 'idem-pay-419-fds', '2026-02-19 16:00:00')
 
 ON CONFLICT (transaction_id) DO NOTHING;
 

@@ -1,5 +1,6 @@
 package com.a103.backend.payment.dto.response;
 
+import java.math.BigDecimal;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -15,6 +16,7 @@ public class PaymentResponse {
     private Integer senderId;
     private Integer receiverId;
     private String transactionType;
-    private Long amount;
+    private BigDecimal paymentTokenAmount;
+    private Long paymentCashAmount;
     private String period;
 }
