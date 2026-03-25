@@ -1,9 +1,9 @@
 package com.a103.backend.donation.controller;
 
-import com.a103.backend.blockchain.dto.request.DonateRequest;
 import com.a103.backend.blockchain.dto.response.DonateTxResponse;
 import com.a103.backend.common.dto.ApiResponse;
 import com.a103.backend.common.exception.BusinessException;
+import com.a103.backend.donation.dto.request.DonationRequest;
 import com.a103.backend.donation.service.DonationService;
 import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
@@ -26,7 +26,7 @@ public class DonationController {
     public ResponseEntity<ApiResponse<DonateTxResponse>> donate(
             @RequestHeader("Authorization") String authorizationHeader,
             @RequestHeader("Idempotency-Key") String idempotencyKey,
-            @RequestBody DonateRequest request
+            @RequestBody DonationRequest request
     ) {
         try {
             DonateTxResponse response =

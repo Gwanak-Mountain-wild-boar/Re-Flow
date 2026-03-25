@@ -2,13 +2,13 @@ package com.a103.backend.donation.service;
 
 import com.a103.backend.account.entity.Account;
 import com.a103.backend.account.repository.AccountRepository;
-import com.a103.backend.blockchain.dto.request.DonateRequest;
 import com.a103.backend.blockchain.dto.response.DonateTxResponse;
 import com.a103.backend.blockchain.service.BlockchainManagerService;
 import com.a103.backend.common.exception.BusinessException;
 import com.a103.backend.common.security.CurrentUserProvider;
 import com.a103.backend.common.util.AfterCommitExecutor;
 import com.a103.backend.common.util.TokenUnitConverter;
+import com.a103.backend.donation.dto.request.DonationRequest;
 import com.a103.backend.statistic.service.StatisticsRedisService;
 import com.a103.backend.transaction.entity.Transaction;
 import com.a103.backend.transaction.repository.TransactionRepository;
@@ -41,7 +41,7 @@ public class DonationService {
 
     public DonateTxResponse donate(
             String authorizationHeader,
-            DonateRequest request,
+            DonationRequest request,
             String idempotencyKey
     ) throws Exception {
 
@@ -74,7 +74,7 @@ public class DonationService {
 
         validateDonorRole(donor);
         validateAccountStatus(donorAccount, regionAccount);
-        validateDonorWalletMatch(request.getDonor(), donorAccount.getWalletAddress());
+        validateWalletExists(donorAccount);
 
         BigDecimal donationTokenAmount = parseDisplayTokenAmount(request.getAmount());
         validateDonationAmount(donationTokenAmount);
@@ -177,20 +177,12 @@ public class DonationService {
         }
     }
 
-    private void validateDonorWalletMatch(String requestDonorWallet, String actualDonorWallet) {
-        if (requestDonorWallet == null || requestDonorWallet.isBlank()) {
+    private void validateWalletExists(Account donorAccount) {
+        if (donorAccount.getWalletAddress() == null || donorAccount.getWalletAddress().isBlank()) {
             throw new BusinessException(
-                    "DONOR_WALLET_REQUIRED",
-                    "기부자 지갑 주소가 필요합니다.",
-                    HttpStatus.BAD_REQUEST
-            );
-        }
-
-        if (!actualDonorWallet.equalsIgnoreCase(requestDonorWallet)) {
-            throw new BusinessException(
-                    "DONOR_WALLET_MISMATCH",
-                    "요청한 기부자 지갑 주소가 로그인한 계정과 일치하지 않습니다.",
-                    HttpStatus.FORBIDDEN
+                    "DONOR_WALLET_NOT_FOUND",
+                    "기부자 지갑 주소가 존재하지 않습니다.",
+                    HttpStatus.NOT_FOUND
             );
         }
     }
