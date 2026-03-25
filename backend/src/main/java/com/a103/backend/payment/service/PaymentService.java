@@ -9,6 +9,7 @@ import com.a103.backend.common.util.AfterCommitExecutor;
 import com.a103.backend.payment.dto.redis.PaymentIntentRedisDto;
 import com.a103.backend.payment.dto.request.PaymentRequest;
 import com.a103.backend.payment.dto.response.PaymentResponse;
+import com.a103.backend.statistic.service.MerchantSalesRedisService;
 import com.a103.backend.statistic.service.StatisticsRedisService;
 import com.a103.backend.transaction.entity.Transaction;
 import com.a103.backend.transaction.repository.TransactionRepository;
@@ -41,8 +42,8 @@ public class PaymentService {
     private final AllocationQueryService allocationQueryService;
     private final PaymentLockService paymentLockService;
     private final StatisticsRedisService statisticsRedisService;
+    private final MerchantSalesRedisService merchantSalesRedisService;
 
-    // QR 결제 연동용 추가
     private final PaymentIntentRedisService paymentIntentRedisService;
     private final PaymentIntentLockService paymentIntentLockService;
 
@@ -203,10 +204,13 @@ public class PaymentService {
              */
             Integer regionId = beneficiary.getRegionCode();
             BigDecimal tokenAmount = transaction.getTokenAmount();
+            Integer storeUserId = storeUser.getUserId();
+            Long paymentAmount = request.getAmount();
 
-            AfterCommitExecutor.run(() ->
-                    statisticsRedisService.increasePaymentUsage(regionId, tokenAmount)
-            );
+            AfterCommitExecutor.run(() -> {
+                statisticsRedisService.increasePaymentUsage(regionId, tokenAmount);
+                merchantSalesRedisService.increaseSales(storeUserId, paymentAmount);
+            });
 
             // QR 결제인 경우에만 completed 처리
             if (paymentIntent != null) {
@@ -334,7 +338,7 @@ public class PaymentService {
     private Integer extractUserId(Authentication authentication) {
 //        CustomUserPrincipal principal = (CustomUserPrincipal) authentication.getPrincipal();
 //        return principal.getUserId();
-        return 10001;
+        return 5001;
     }
 
     /**
@@ -470,7 +474,8 @@ public class PaymentService {
                 Transaction.TransactionType.PAYMENT
         );
 
-        long storeLimit = monthlyAllowance / 2;
+//        long storeLimit = monthlyAllowance / 2;
+        long storeLimit = 100000;
         long currentSpent = spentAtThisStore == null ? 0L : spentAtThisStore;
 
         if (currentSpent + amount > storeLimit) {
