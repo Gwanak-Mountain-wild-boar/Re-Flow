@@ -34,7 +34,7 @@ export default function StoreQrPage() {
     setIsExpired(false);
 
     try {
-      const res = await api.post<CreatePaymentResponse>('/api/payment/create', {
+      const res = await api.post<CreatePaymentResponse>('/api/payments/create', {
         amount: amountKRW,
       });
       setPaymentData(res.data);
@@ -76,7 +76,7 @@ export default function StoreQrPage() {
     queryKey: ['paymentStatus', paymentData?.paymentId],
     queryFn: async (): Promise<PaymentStatusResponse> => {
       const res = await api.get<PaymentStatusResponse>(
-        `/api/payment/status?paymentId=${paymentData!.paymentId}`,
+        `/api/payments/status?paymentId=${paymentData!.paymentId}`,
       );
       return res.data;
     },

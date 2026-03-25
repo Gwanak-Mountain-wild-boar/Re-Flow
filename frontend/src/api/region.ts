@@ -22,6 +22,6 @@ export const getRegionStores = async (regionCode: string) => {
 };
 
 export const getRegionCodeByAddress = async (address: string) => {
-  const response = await api.post<RegionCodeResponse>('/regions/code', { address });
+  const response = await api.post<RegionCodeResponse>('/api/region/code', { address });
   return response.data;
 };
