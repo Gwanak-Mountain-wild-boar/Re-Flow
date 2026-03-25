@@ -7,7 +7,10 @@
     "compile": "hardhat compile",
     "test": "hardhat test",
     "node": "hardhat node",
-    "deploy:mumbai": "hardhat run scripts/deploy.js --network mumbai"
+    "deploy:local": "hardhat run scripts/deploy.js --network localhost",
+    "deploy:sepolia": "hardhat run scripts/deploy.js --network sepolia",
+    "verify:sepolia:token": "hardhat verify --network sepolia",
+    "verify:sepolia:platform": "hardhat verify --network sepolia"
   },
   "keywords": [],
   "author": "",

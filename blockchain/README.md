@@ -27,8 +27,8 @@ npm run compile
 npm run test
 ```
 
-- Deploy to Mumbai (requires .env with MUMBAI_RPC_URL and DEPLOYER_PRIVATE_KEY):
+- Deploy to Sepolia (requires .env with SEPOLIA_RPC_URL and DEPLOYER_PRIVATE_KEY):
 
 ```bash
-npm run deploy:mumbai
+npm run deploy:sepolia
 ```
