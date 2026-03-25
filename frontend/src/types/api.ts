@@ -9,3 +9,10 @@ export interface ListResponse<T> {
   message: string;
   data: T[];
 }
+
+export interface PageResponse<T> {
+  page: number;
+  size: number;
+  totalElements: number;
+  items: T[];
+}

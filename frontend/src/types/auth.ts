@@ -9,10 +9,12 @@ export interface AuthResponse<T> {
   isSuccess: boolean;
   message: string;
   result: T;
+  data?: T;
 }
 
 export interface LoginResponse {
   accessToken: string;
+  refreshToken?: string;
   role?: UserRole;
 }
 
@@ -35,6 +37,9 @@ export interface LoginErrorResponse {
 }
 
 export interface DecodedTokenPayload {
+  sub?: string;
+  id?: number;
+  userId?: number;
   role?: UserRole;
   userRole?: UserRole;
   auth?: UserRole;

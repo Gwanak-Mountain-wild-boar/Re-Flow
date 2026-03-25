@@ -19,7 +19,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
               marginBottom: 8,
               fontSize: 'var(--font-body)',
               fontWeight: 'var(--weight-medium)',
-              color: '#d6daea',
+              color: 'var(--muted-foreground)',
             }}
           >
             {label}
