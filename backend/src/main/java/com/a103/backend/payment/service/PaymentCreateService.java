@@ -58,7 +58,7 @@ public class PaymentCreateService {
     private Integer extractUserId(Authentication authentication) {
 //        CustomUserPrincipal principal = (CustomUserPrincipal) authentication.getPrincipal();
 //        return principal.getUserId();
-        return 3001;
+        return 2001;
     }
 
     private void validateStore(User storeUser, Account storeAccount) {
