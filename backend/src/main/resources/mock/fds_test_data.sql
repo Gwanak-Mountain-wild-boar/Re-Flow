@@ -303,13 +303,13 @@ INSERT INTO transactions (transaction_id, sender_id, receiver_id,
 OVERRIDING SYSTEM VALUE
 VALUES
     (416, 60005, 60007, 'PAYMENT', 5000.000, '202602',
-     NULL, 'idem-pay-416-fds', '2026-03-05 10:00:00'),
+     NULL, 'idem-pay-416-fds', '2026-02-05 10:00:00'),
     (417, 60005, 60006, 'PAYMENT', 6000.000, '202602',
-     NULL, 'idem-pay-417-fds', '2026-03-10 14:00:00'),
+     NULL, 'idem-pay-417-fds', '2026-02-10 14:00:00'),
     (418, 60005, 60007, 'PAYMENT', 4000.000, '202602',
-     NULL, 'idem-pay-418-fds', '2026-03-15 11:00:00'),
+     NULL, 'idem-pay-418-fds', '2026-02-15 11:00:00'),
     (419, 60005, 60006, 'PAYMENT', 7000.000, '202602',
-     NULL, 'idem-pay-419-fds', '2026-03-19 16:00:00')
+     NULL, 'idem-pay-419-fds', '2026-02-19 16:00:00')
 
 ON CONFLICT (transaction_id) DO NOTHING;
 
