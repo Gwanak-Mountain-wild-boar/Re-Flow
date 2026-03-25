@@ -3,6 +3,7 @@ package com.a103.backend.common.exception;
 import com.a103.backend.auth.service.AuthException;
 import com.a103.backend.common.dto.ErrorResponse;
 import com.a103.backend.common.dto.ValidationErrorResponse;
+import com.a103.backend.region.service.RegionException;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
@@ -20,6 +21,16 @@ public class GlobalExceptionHandler {
                     .body(new ValidationErrorResponse(exception.getMessage()));
         }
 
+        return ResponseEntity.status(exception.getStatus())
+                .body(new ErrorResponse(
+                        exception.getStatus().value(),
+                        exception.getMessage(),
+                        exception.getErrorCode()
+                ));
+    }
+
+    @ExceptionHandler(RegionException.class)
+    public ResponseEntity<ErrorResponse> handleRegionException(RegionException exception) {
         return ResponseEntity.status(exception.getStatus())
                 .body(new ErrorResponse(
                         exception.getStatus().value(),
