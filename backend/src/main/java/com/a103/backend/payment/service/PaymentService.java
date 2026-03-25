@@ -5,6 +5,7 @@ import com.a103.backend.account.repository.AccountRepository;
 import com.a103.backend.blockchain.dto.response.SpendTxResponse;
 import com.a103.backend.blockchain.service.BlockchainManagerService;
 import com.a103.backend.common.exception.BusinessException;
+import com.a103.backend.common.security.CurrentUserProvider;
 import com.a103.backend.common.util.TokenUnitConverter;
 import com.a103.backend.payment.dto.redis.PaymentIntentRedisDto;
 import com.a103.backend.payment.dto.request.PaymentRequest;
@@ -20,7 +21,6 @@ import java.math.RoundingMode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
 @Slf4j
@@ -43,9 +43,10 @@ public class PaymentService {
     private final PaymentLockService paymentLockService;
     private final PaymentIntentRedisService paymentIntentRedisService;
     private final PaymentIntentLockService paymentIntentLockService;
+    private final CurrentUserProvider currentUserProvider;
 
-    public PaymentResponse pay(Authentication authentication, PaymentRequest request, String idempotencyKey) throws Exception {
-        Integer beneficiaryId = extractUserId(authentication);
+    public PaymentResponse pay(String authorizationHeader, PaymentRequest request, String idempotencyKey) throws Exception {
+        Integer beneficiaryId = currentUserProvider.getCurrentUserId(authorizationHeader);
         String period = request.getPeriod();
 
         validateIdempotency(idempotencyKey);
@@ -277,11 +278,6 @@ public class PaymentService {
         }
 
         return intent;
-    }
-
-    private Integer extractUserId(Authentication authentication) {
-        // TODO: JWT/Principal 연동 후 교체
-        return 10001;
     }
 
     private void validateIdempotency(String idempotencyKey) {

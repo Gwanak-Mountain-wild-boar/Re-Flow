@@ -3,6 +3,7 @@ package com.a103.backend.payment.service;
 import com.a103.backend.account.entity.Account;
 import com.a103.backend.account.repository.AccountRepository;
 import com.a103.backend.common.exception.BusinessException;
+import com.a103.backend.common.security.CurrentUserProvider;
 import com.a103.backend.payment.dto.redis.PaymentIntentRedisDto;
 import com.a103.backend.payment.dto.request.PaymentCreateRequest;
 import com.a103.backend.payment.dto.response.PaymentCreateResponse;
@@ -12,7 +13,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -22,9 +22,10 @@ public class PaymentCreateService {
     private final UserRepository userRepository;
     private final AccountRepository accountRepository;
     private final PaymentIntentRedisService paymentIntentRedisService;
+    private final CurrentUserProvider currentUserProvider;
 
-    public PaymentCreateResponse create(Authentication authentication, PaymentCreateRequest request) {
-        Integer storeId = extractUserId(authentication);
+    public PaymentCreateResponse create(String authorizationHeader, PaymentCreateRequest request) {
+        Integer storeId = currentUserProvider.getCurrentUserId(authorizationHeader);
 
         User storeUser = userRepository.findById(storeId)
                 .orElseThrow(() -> new BusinessException(
@@ -56,11 +57,6 @@ public class PaymentCreateService {
                 .createdAt(saved.getCreatedAt())
                 .expiredAt(saved.getExpiredAt())
                 .build();
-    }
-
-    private Integer extractUserId(Authentication authentication) {
-        // TODO: JWT/Principal 연동 후 교체
-        return 2001;
     }
 
     private void validateStore(User storeUser, Account storeAccount) {
