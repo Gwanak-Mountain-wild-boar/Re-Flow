@@ -1,7 +1,13 @@
 package com.a103.backend.region.service;
 
-import com.a103.backend.auth.service.AuthException;
-import com.a103.backend.region.dto.response.*;
+import com.a103.backend.region.dto.response.RegionCodeResponse;
+import com.a103.backend.region.dto.response.RegionDonationDetailResponse;
+import com.a103.backend.region.dto.response.RegionDonationStatusItem;
+import com.a103.backend.region.dto.response.RegionDonationStatusResponse;
+import com.a103.backend.region.dto.response.RegionDonationTrendItem;
+import com.a103.backend.region.dto.response.SidoListResponse;
+import com.a103.backend.region.dto.response.SigunguItem;
+import com.a103.backend.region.dto.response.SigunguListResponse;
 import com.a103.backend.region.entity.Region;
 import com.a103.backend.region.repository.RegionRepository;
 
@@ -26,11 +32,11 @@ public class RegionService {
         String[] parts = normalized.split(" ", 2);
 
         if (parts.length < 2) {
-            throw AuthException.invalidAddress();
+            throw RegionException.invalidAddress();
         }
 
         Region region = regionRepository.findBySidoAndSigungu(parts[0], parts[1])
-                .orElseThrow(AuthException::invalidAddress);
+                .orElseThrow(RegionException::invalidAddress);
 
         return new RegionCodeResponse(region.getRegionId());
     }
@@ -41,10 +47,15 @@ public class RegionService {
 
     public SigunguListResponse getSigungus(String sido) {
         if (sido == null || sido.isBlank()) {
-            throw AuthException.invalidAddress();
+            throw RegionException.invalidAddress();
         }
 
-        List<SigunguItem> items = regionRepository.findBySidoOrderBySigungu(sido).stream()
+        List<Region> regions = regionRepository.findBySidoOrderBySigungu(sido);
+        if (regions.isEmpty()) {
+            throw RegionException.notFound();
+        }
+
+        List<SigunguItem> items = regions.stream()
                 .map(region -> new SigunguItem(region.getRegionId(), region.getSigungu()))
                 .toList();
 
