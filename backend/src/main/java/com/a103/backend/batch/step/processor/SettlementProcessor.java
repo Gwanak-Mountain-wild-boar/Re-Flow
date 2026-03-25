@@ -7,6 +7,7 @@ import com.a103.backend.blockchain.dto.response.SettlementTxResponse;
 import com.a103.backend.blockchain.service.BlockchainManagerService;
 import com.a103.backend.transaction.entity.Transaction;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.batch.item.ItemProcessor;
 import org.springframework.stereotype.Component;
 
@@ -15,6 +16,7 @@ import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class SettlementProcessor implements ItemProcessor<PaymentSummary, Transaction> {
@@ -24,6 +26,8 @@ public class SettlementProcessor implements ItemProcessor<PaymentSummary, Transa
 
     @Override
     public Transaction process(PaymentSummary summary) throws Exception {
+        log.info("정산 처리 시작 - storeId: {}, totalTokenAmount: {}",
+                summary.getStoreId(), summary.getTotalTokenAmount());
         // 가맹점 지갑 주소 조회
         String merchantAddress = accountRepository.findWalletAddressById(summary.getStoreId());
 
