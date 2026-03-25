@@ -4,24 +4,23 @@ import com.a103.backend.account.entity.Account;
 import com.a103.backend.account.repository.AccountRepository;
 import com.a103.backend.blockchain.dto.response.MintTokenResponse;
 import com.a103.backend.blockchain.service.BlockchainManagerService;
-import com.a103.backend.common.exception.BusinessException;
 import com.a103.backend.charge.dto.request.ChargeRequest;
 import com.a103.backend.charge.dto.response.ChargeResponse;
+import com.a103.backend.common.exception.BusinessException;
+import com.a103.backend.common.security.CurrentUserProvider;
 import com.a103.backend.transaction.entity.Transaction;
 import com.a103.backend.transaction.repository.TransactionRepository;
 import com.a103.backend.user.entity.User;
 import com.a103.backend.user.repository.UserRepository;
 import jakarta.transaction.Transactional;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
-import org.springframework.stereotype.Service;
-
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
 
 @Slf4j
 @Service
@@ -35,17 +34,18 @@ public class ChargeService {
     private final BlockchainManagerService blockchainManagerService;
     private final ChargeLockService issuanceLockService;
     private final ChargeIdempotencyService issuanceIdempotencyService;
+    private final CurrentUserProvider currentUserProvider;
 
     /**
      * 기부자의 현금 -> 토큰 발급 요청을 처리한다.
      */
     public ChargeResponse issueDonationToken(
-            Authentication authentication,
+            String authorizationHeader,
             ChargeRequest request,
             String idempotencyKey
     ) throws Exception {
 
-        Integer loginUserId = extractUserId(authentication);
+        Integer loginUserId = currentUserProvider.getCurrentUserId(authorizationHeader);
         validateRequest(request);
 
         boolean reserved = issuanceIdempotencyService.reserve(idempotencyKey);
@@ -128,13 +128,6 @@ public class ChargeService {
         } finally {
             issuanceLockService.releaseIssuanceLock(request.getAccountId(), lockToken);
         }
-    }
-
-    private Integer extractUserId(Authentication authentication) {
-//        CustomUserPrincipal principal = (CustomUserPrincipal) authentication.getPrincipal();
-//        return principal.getUserId();
-//        return Integer.valueOf(authentication.getName());
-        return 10001; // 테스트용 임시
     }
 
     private void validateRequest(ChargeRequest request) {
