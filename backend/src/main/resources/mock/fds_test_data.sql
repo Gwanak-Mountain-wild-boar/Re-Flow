@@ -168,27 +168,27 @@ OVERRIDING SYSTEM VALUE
 VALUES
     -- 지역(60000) → user 60001 : 5일 전 지급 (STORE_CONCENTRATION용)
     (301, 60000, 60001,
-     'DISTRIBUTION', 50000.000, '202603',
+     'DISTRIBUTION', 50000.000, '202602',
      NULL, 'idem-dist-301-fds', CURRENT_TIMESTAMP - INTERVAL '5 days'),
 
     -- 지역(60000) → user 60002 : 2일 전 지급 (FAST_DRAIN용, days_since_grant≈2)
     (302, 60000, 60002,
-     'DISTRIBUTION', 50000.000, '202603',
+     'DISTRIBUTION', 50000.000, '202602',
      NULL, 'idem-dist-302-fds', CURRENT_TIMESTAMP - INTERVAL '2 days'),
 
     -- 지역(60000) → user 60003 : 2일 전 지급 (COLLUSION용, days_since_grant≈2)
     (303, 60000, 60003,
-     'DISTRIBUTION', 200000.000, '202603',
+     'DISTRIBUTION', 200000.000, '202602',
      NULL, 'idem-dist-303-fds', CURRENT_TIMESTAMP - INTERVAL '2 days'),
 
     -- 지역(60000) → user 60004 : 2시간 전 지급 (ABNORMAL_FREQUENCY용)
     (304, 60000, 60004,
-     'DISTRIBUTION', 50000.000, '202603',
+     'DISTRIBUTION', 50000.000, '202602',
      NULL, 'idem-dist-304-fds', CURRENT_TIMESTAMP - INTERVAL '2 hours'),
 
     -- 지역(60000) → user 60005 : 10일 전 지급 (NORMAL용)
     (305, 60000, 60005,
-     'DISTRIBUTION', 50000.000, '202603',
+     'DISTRIBUTION', 50000.000, '202602',
      NULL, 'idem-dist-305-fds', CURRENT_TIMESTAMP - INTERVAL '10 days')
 
 ON CONFLICT (transaction_id) DO NOTHING;
