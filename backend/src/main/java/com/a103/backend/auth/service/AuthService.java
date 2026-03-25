@@ -184,8 +184,6 @@ public class AuthService {
                 .passwordHash(passwordEncoder.encode(password))
                 .pinCodeHash(passwordEncoder.encode(pin))
                 .regionCode(regionCode)
-                .latitude(null)
-                .longitude(null)
                 .build());
     }
 

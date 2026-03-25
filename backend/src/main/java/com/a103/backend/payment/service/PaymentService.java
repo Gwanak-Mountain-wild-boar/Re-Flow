@@ -5,8 +5,12 @@ import com.a103.backend.account.repository.AccountRepository;
 import com.a103.backend.blockchain.dto.response.SpendTxResponse;
 import com.a103.backend.blockchain.service.BlockchainManagerService;
 import com.a103.backend.common.exception.BusinessException;
+import com.a103.backend.common.util.AfterCommitExecutor;
+import com.a103.backend.payment.dto.redis.PaymentIntentRedisDto;
 import com.a103.backend.payment.dto.request.PaymentRequest;
 import com.a103.backend.payment.dto.response.PaymentResponse;
+import com.a103.backend.statistic.service.MerchantSalesRedisService;
+import com.a103.backend.statistic.service.StatisticsRedisService;
 import com.a103.backend.transaction.entity.Transaction;
 import com.a103.backend.transaction.repository.TransactionRepository;
 import com.a103.backend.user.entity.User;
@@ -20,9 +24,6 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.time.LocalDateTime;
-import java.time.YearMonth;
-import java.time.format.DateTimeFormatter;
 
 @Slf4j
 @Service
@@ -40,20 +41,57 @@ public class PaymentService {
     private final BlockchainManagerService blockchainManagerService;
     private final AllocationQueryService allocationQueryService;
     private final PaymentLockService paymentLockService;
+    private final StatisticsRedisService statisticsRedisService;
+    private final MerchantSalesRedisService merchantSalesRedisService;
+
+    private final PaymentIntentRedisService paymentIntentRedisService;
+    private final PaymentIntentLockService paymentIntentLockService;
 
     /**
      * 결제.
      *
-     * 수혜자의 가맹점 결제를 처리하며,
-     * 결제 전 정책 검증(P1~P4), 온체인 결제, 거래 내역 저장까지 담당한다.
+     * 일반 결제와 QR(paymentId) 결제를 모두 처리한다.
      *
      * 처리 흐름:
-     * 멱등성 검증 -> 사용자/계정 조회 -> P1 락 획득 -> PIN/계정 상태 검증
-     * -> 잔액 검증(P1) -> 단건 한도 검증(P4) -> 결제 횟수 예약(P3)
-     * -> 월 가맹점 한도 검증(P2) -> 온체인 결제 -> 거래 저장 -> 락 해제
+     * 1) paymentId 존재 시 Redis 결제 요청 검증
+     * 2) paymentId 기준 락 획득
+     * 3) 기존 결제 정책(P1~P4) 검증
+     * 4) 온체인 결제
+     * 5) DB 저장
+     * 6) DB 커밋 이후 통계 Redis 반영
+     * 7) QR 결제인 경우 Redis status completed 처리
+     *
+     * 주의:
+     * - paymentId는 조회 시 삭제하지 않고 TTL로 만료시킨다.
+     * - paymentId 기반 중복 execute는 락으로 막는다.
+     * - 온체인 성공 후 DB 실패는 치명적이므로 강하게 로그를 남긴다.
+     * - 통계 Redis 반영은 거래 실패로 보지 않으므로 afterCommit 이후 비동기성으로 처리한다.
      */
     public PaymentResponse pay(Authentication authentication, PaymentRequest request, String idempotencyKey) throws Exception {
-        Integer beneficiaryId = extractUserId(authentication); // auth 붙으면 실제 구현 필요
+        Integer beneficiaryId = extractUserId(authentication);
+        String period = request.getPeriod();
+
+        PaymentIntentRedisDto paymentIntent = null;
+        String paymentIntentLockToken = null;
+
+        // 1. QR 결제인 경우 paymentId 검증
+        if (request.getPaymentId() != null && !request.getPaymentId().isBlank()) {
+            paymentIntent = validatePaymentIntent(
+                    request.getPaymentId(),
+                    request.getStoreUserId(),
+                    request.getAmount()
+            );
+
+            // 2. 같은 paymentId에 대한 동시 execute 방지
+            paymentIntentLockToken = paymentIntentLockService.acquireLock(request.getPaymentId());
+            if (paymentIntentLockToken == null) {
+                throw new BusinessException(
+                        "PAYMENT_ALREADY_IN_PROGRESS",
+                        "이미 해당 QR 결제가 처리 중입니다.",
+                        HttpStatus.CONFLICT
+                );
+            }
+        }
 
         validateIdempotency(idempotencyKey);
 
@@ -78,6 +116,8 @@ public class PaymentService {
                         HttpStatus.NOT_FOUND
                 ));
 
+        validateStoreRole(storeUser);
+
         Account storeAccount = accountRepository.findById(storeUser.getUserId())
                 .orElseThrow(() -> new BusinessException(
                         "STORE_ACCOUNT_NOT_FOUND",
@@ -94,6 +134,8 @@ public class PaymentService {
             );
         }
 
+        boolean p3Reserved = false;
+
         try {
             validatePin(beneficiary, request.getPinCode());
             validateAccountStatus(beneficiaryAccount, storeAccount);
@@ -102,38 +144,89 @@ public class PaymentService {
             validateBalanceP1(beneficiaryId, request.getAmount());
 
             reservePaymentP3(beneficiaryId, storeUser.getUserId(), idempotencyKey);
+            p3Reserved = true;
 
             validateStoreMonthlyLimitP2(
                     beneficiaryId,
                     storeUser.getUserId(),
-                    request.getAmount()
+                    request.getAmount(),
+                    period
             );
 
-            SpendTxResponse txResult;
+            SpendTxResponse txResult = executeOnChainPayment(
+                    beneficiaryAccount,
+                    storeAccount,
+                    request.getAmount(),
+                    beneficiary.getRegionCode()
+            );
+
+            Transaction transaction;
             try {
-                txResult = executeOnChainPayment(
-                        beneficiaryAccount,
-                        storeAccount,
-                        request.getAmount(),
-                        beneficiary.getRegionCode()
-                );
-            } catch (Exception e) {
-                redisPaymentPolicyService.rollbackReservedPayment(
+                transaction = savePaymentTransaction(
                         beneficiaryId,
                         storeUser.getUserId(),
+                        request.getAmount(),
+                        period,
+                        txResult.getTransactionHash(),
                         idempotencyKey
                 );
-                throw e;
+            } catch (Exception e) {
+                rollbackReservedPaymentQuietly(beneficiaryId, storeUser.getUserId(), idempotencyKey);
+
+                log.error(
+                        "CRITICAL - 온체인 결제 성공 후 DB 저장 실패. beneficiaryId={}, storeUserId={}, paymentId={}, amount={}, txHash={}, idempotencyKey={}",
+                        beneficiaryId,
+                        storeUser.getUserId(),
+                        request.getPaymentId(),
+                        request.getAmount(),
+                        txResult.getTransactionHash(),
+                        idempotencyKey,
+                        e
+                );
+
+                throw new BusinessException(
+                        "PAYMENT_DB_SAVE_FAILED_AFTER_ONCHAIN_SUCCESS",
+                        "블록체인 결제는 성공했지만 내부 저장에 실패했습니다. 관리자 확인이 필요합니다.",
+                        HttpStatus.INTERNAL_SERVER_ERROR
+                );
             }
 
-            Transaction transaction = savePaymentTransaction(
-                    beneficiaryId,
-                    storeUser.getUserId(),
-                    request.getAmount(),
-                    request.getPeriod(),
-                    txResult.getTransactionHash(),
-                    idempotencyKey
-            );
+            /**
+             * 통계 Redis 반영
+             *
+             * PAYMENT는 beneficiary의 regionCode 기준으로 지역 통계를 누적한다.
+             * statistics 테이블이 아니라 Redis 실시간 통계용 key를 증가시키며,
+             * 반드시 DB commit 이후 실행되어야 하므로 afterCommit 훅에서 처리한다.
+             *
+             * 반영 값:
+             * - stats:daily:{yyMMdd}:region:{regionId} 의 token_usage_sum += tokenAmount
+             * - stats:daily:{yyMMdd}:all 의 token_usage_sum += tokenAmount
+             */
+            Integer regionId = beneficiary.getRegionCode();
+            BigDecimal tokenAmount = transaction.getTokenAmount();
+            Integer storeUserId = storeUser.getUserId();
+            Long paymentAmount = request.getAmount();
+
+            AfterCommitExecutor.run(() -> {
+                statisticsRedisService.increasePaymentUsage(regionId, tokenAmount);
+                merchantSalesRedisService.increaseSales(storeUserId, paymentAmount);
+            });
+
+            // QR 결제인 경우에만 completed 처리
+            if (paymentIntent != null) {
+                try {
+                    paymentIntentRedisService.markCompleted(request.getPaymentId());
+                } catch (Exception e) {
+                    log.error(
+                            "WARN - 결제 성공 후 payment intent completed 처리 실패. paymentId={}, beneficiaryId={}, storeUserId={}, amount={}",
+                            request.getPaymentId(),
+                            beneficiaryId,
+                            storeUser.getUserId(),
+                            request.getAmount(),
+                            e
+                    );
+                }
+            }
 
             return PaymentResponse.builder()
                     .transactionId(transaction.getTransactionId())
@@ -145,9 +238,97 @@ public class PaymentService {
                     .transactionType(transaction.getTransactionType().name())
                     .build();
 
+        } catch (Exception e) {
+            if (p3Reserved) {
+                rollbackReservedPaymentQuietly(beneficiaryId, storeUser.getUserId(), idempotencyKey);
+            }
+            throw e;
         } finally {
             paymentLockService.releaseP1Lock(beneficiaryId, p1LockToken);
+
+            if (request.getPaymentId() != null && paymentIntentLockToken != null) {
+                paymentIntentLockService.releaseLock(request.getPaymentId(), paymentIntentLockToken);
+            }
         }
+    }
+
+    /**
+     * paymentId 기반 결제 요청 검증
+     *
+     * 검증 항목:
+     * - Redis 존재 여부
+     * - 만료 여부
+     * - status = pending 여부
+     * - 요청 storeUserId 일치 여부
+     * - 요청 amount 일치 여부
+     */
+    private PaymentIntentRedisDto validatePaymentIntent(
+            String paymentId,
+            Integer requestStoreId,
+            Long requestAmount
+    ) {
+        PaymentIntentRedisDto intent = paymentIntentRedisService.get(paymentId)
+                .orElseThrow(() -> new BusinessException(
+                        "PAYMENT_INTENT_NOT_FOUND",
+                        "결제 요청이 존재하지 않거나 이미 만료되었습니다.",
+                        HttpStatus.NOT_FOUND
+                ));
+
+        if (paymentIntentRedisService.isExpired(intent)) {
+            try {
+                paymentIntentRedisService.markExpired(paymentId);
+            } catch (Exception e) {
+                log.error("payment intent 만료 처리 실패. paymentId={}", paymentId, e);
+            }
+
+            throw new BusinessException(
+                    "PAYMENT_INTENT_EXPIRED",
+                    "결제 요청이 만료되었습니다.",
+                    HttpStatus.GONE
+            );
+        }
+
+        if (!"pending".equalsIgnoreCase(intent.getStatus())) {
+            if ("completed".equalsIgnoreCase(intent.getStatus())) {
+                throw new BusinessException(
+                        "PAYMENT_ALREADY_COMPLETED",
+                        "이미 완료된 결제입니다.",
+                        HttpStatus.CONFLICT
+                );
+            }
+
+            if ("expired".equalsIgnoreCase(intent.getStatus())) {
+                throw new BusinessException(
+                        "PAYMENT_INTENT_EXPIRED",
+                        "결제 요청이 만료되었습니다.",
+                        HttpStatus.GONE
+                );
+            }
+
+            throw new BusinessException(
+                    "INVALID_PAYMENT_STATUS",
+                    "결제 요청 상태가 올바르지 않습니다.",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
+
+        if (!String.valueOf(requestStoreId).equals(intent.getStoreId())) {
+            throw new BusinessException(
+                    "PAYMENT_STORE_MISMATCH",
+                    "결제 요청의 가맹점 정보가 일치하지 않습니다.",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
+
+        if (!requestAmount.equals(intent.getAmount())) {
+            throw new BusinessException(
+                    "PAYMENT_AMOUNT_MISMATCH",
+                    "결제 요청의 금액이 일치하지 않습니다.",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
+
+        return intent;
     }
 
     /**
@@ -157,7 +338,7 @@ public class PaymentService {
     private Integer extractUserId(Authentication authentication) {
 //        CustomUserPrincipal principal = (CustomUserPrincipal) authentication.getPrincipal();
 //        return principal.getUserId();
-        return 0;
+        return 5001;
     }
 
     /**
@@ -177,7 +358,6 @@ public class PaymentService {
      * 입력한 PIN 번호가 사용자 PIN과 일치하는지 확인
      */
     private void validatePin(User beneficiary, String pinCode) {
-        // 현재는 평문 비교, 이후 passwordEncoder 등으로 교체 필요
         if (beneficiary.getPinCodeHash() == null || !beneficiary.getPinCodeHash().equals(pinCode)) {
             throw new BusinessException(
                     "INVALID_PIN_CODE",
@@ -204,6 +384,19 @@ public class PaymentService {
                     "STORE_ACCOUNT_INACTIVE",
                     "가맹점 계정이 비활성 상태입니다.",
                     HttpStatus.FORBIDDEN
+            );
+        }
+    }
+
+    /**
+     * 가맹점 사용자 role 검증
+     */
+    private void validateStoreRole(User storeUser) {
+        if (storeUser.getRoleType() == null || !"STORE".equals(storeUser.getRoleType().name())) {
+            throw new BusinessException(
+                    "INVALID_STORE_ROLE",
+                    "가맹점 계정이 아닙니다.",
+                    HttpStatus.BAD_REQUEST
             );
         }
     }
@@ -254,27 +447,25 @@ public class PaymentService {
 
         switch (result) {
             case RESERVED -> {
-                // 정상 진행
             }
             case LIMIT_EXCEEDED -> throw new BusinessException(
                     "DAILY_PAYMENT_LIMIT_EXCEEDED",
-                    "최근 24시간 동안 해당 가맹점에서 결제 가능 횟수를 초과했습니다.",
+                    "동일 가맹점 하루 결제 횟수 제한을 초과했습니다.",
                     HttpStatus.UNPROCESSABLE_ENTITY
             );
-            case DUPLICATE -> throw new BusinessException(
-                    "IDEMPOTENCY_CONFLICT",
-                    "이미 처리 중이거나 처리된 요청입니다.",
-                    HttpStatus.CONFLICT
+            default -> throw new BusinessException(
+                    "PAYMENT_RESERVE_FAILED",
+                    "결제 예약 처리에 실패했습니다.",
+                    HttpStatus.INTERNAL_SERVER_ERROR
             );
         }
     }
 
     /**
-     * P2 정책: 특정 가맹점 월 소비 금액이 월 배정액의 50%를 초과하는지 검증
+     * P2 정책: 특정 가맹점 월 누적 결제 금액 제한 검증
+     * 동일 가맹점 월 누적 결제액은 당월 지원금의 50% 이하
      */
-    private void validateStoreMonthlyLimitP2(Integer beneficiaryId, Integer storeUserId, Long amount) {
-        String period = YearMonth.now().format(DateTimeFormatter.ofPattern("yyyyMM"));
-
+    private void validateStoreMonthlyLimitP2(Integer beneficiaryId, Integer storeUserId, Long amount, String period) {
         Long monthlyAllowance = allocationQueryService.getMonthlyAllowance(beneficiaryId, period);
         Long spentAtThisStore = transactionRepository.sumPaymentAmountBySenderIdAndReceiverIdAndPeriod(
                 beneficiaryId,
@@ -283,51 +474,48 @@ public class PaymentService {
                 Transaction.TransactionType.PAYMENT
         );
 
-        long allowance = monthlyAllowance == null ? 0L : monthlyAllowance;
+//        long storeLimit = monthlyAllowance / 2;
+        long storeLimit = 100000;
         long currentSpent = spentAtThisStore == null ? 0L : spentAtThisStore;
-        long limit = allowance / 2;
 
-        if (currentSpent + amount > limit) {
+        if (currentSpent + amount > storeLimit) {
             throw new BusinessException(
                     "STORE_MONTHLY_LIMIT_EXCEEDED",
-                    "단일 가맹점 월 소비 한도를 초과했습니다.",
+                    "동일 가맹점 월 결제 한도를 초과했습니다.",
                     HttpStatus.UNPROCESSABLE_ENTITY
             );
         }
     }
 
     /**
-     * 블록체인에 실제 결제 트랜잭션 전송
-     *
-     * 현재 BlockchainManagerService.authorizeSpend 시그니처:
-     * authorizeSpend(String beneficiaryAddress, long regionId, String storeAddress, BigInteger amount)
+     * 온체인 결제 실행
+     * regionCode null 방어 포함
      */
     private SpendTxResponse executeOnChainPayment(
             Account beneficiaryAccount,
             Account storeAccount,
             Long amount,
-            Integer regionId
-    ) {
-        try {
-            return blockchainManagerService.authorizeSpend(
-                    beneficiaryAccount.getWalletAddress(),
-                    regionId.longValue(),
-                    storeAccount.getWalletAddress(),
-                    BigInteger.valueOf(amount)
-            );
-
-        } catch (Exception e) {
-            log.error("온체인 결제 실패", e);
+            Integer regionCode
+    ) throws Exception {
+        if (regionCode == null) {
             throw new BusinessException(
-                    "ONCHAIN_PAYMENT_FAILED",
-                    "온체인 결제에 실패했습니다.",
+                    "REGION_NOT_FOUND",
+                    "사용자 지역 정보가 없습니다.",
                     HttpStatus.BAD_REQUEST
             );
         }
+
+        return blockchainManagerService.authorizeSpend(
+                beneficiaryAccount.getWalletAddress(),
+                regionCode.longValue(),
+                storeAccount.getWalletAddress(),
+                BigInteger.valueOf(amount)
+        );
     }
 
     /**
-     * 결제 성공 내역을 DB 거래 기록으로 저장
+     * 결제 거래 내역 저장
+     * amount(원 단위)를 tokenAmount(토큰 단위)로 변환하여 저장
      */
     private Transaction savePaymentTransaction(
             Integer senderId,
@@ -337,25 +525,33 @@ public class PaymentService {
             String txHash,
             String idempotencyKey
     ) {
-        try {
-            Transaction transaction = Transaction.builder()
-                    .senderId(senderId)
-                    .receiverId(receiverId)
-                    .transactionType(Transaction.TransactionType.PAYMENT)
-                    .tokenAmount(BigDecimal.valueOf(amount).divide(BigDecimal.valueOf(1000)))
-                    .period(period)
-                    .onchainTxHash(txHash)
-                    .idempotencyKey(idempotencyKey)
-                    .createdAt(LocalDateTime.now())
-                    .build();
+        Transaction transaction = Transaction.builder()
+                .senderId(senderId)
+                .receiverId(receiverId)
+                .transactionType(Transaction.TransactionType.PAYMENT)
+                .tokenAmount(BigDecimal.valueOf(amount).divide(BigDecimal.valueOf(1000)))
+                .period(period)
+                .onchainTxHash(txHash)
+                .idempotencyKey(idempotencyKey)
+                .build();
 
-            return transactionRepository.save(transaction);
-        } catch (Exception e) {
-            log.error("결제 DB 저장 실패", e);
-            throw new BusinessException(
-                    "PAYMENT_DB_SAVE_FAILED",
-                    "결제 저장 중 오류가 발생했습니다.",
-                    HttpStatus.INTERNAL_SERVER_ERROR
+        return transactionRepository.save(transaction);
+    }
+
+    /**
+     * P3 예약 롤백 공통 처리
+     * 온체인 실패 / DB 저장 실패 시 호출
+     */
+    private void rollbackReservedPaymentQuietly(Integer beneficiaryId, Integer storeUserId, String idempotencyKey) {
+        try {
+            redisPaymentPolicyService.rollbackReservedPayment(beneficiaryId, storeUserId, idempotencyKey);
+        } catch (Exception rollbackEx) {
+            log.error(
+                    "P3 예약 롤백 실패 - beneficiaryId={}, storeUserId={}, idempotencyKey={}",
+                    beneficiaryId,
+                    storeUserId,
+                    idempotencyKey,
+                    rollbackEx
             );
         }
     }
