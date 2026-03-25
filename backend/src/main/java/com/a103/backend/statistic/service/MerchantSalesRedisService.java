@@ -1,11 +1,15 @@
 package com.a103.backend.statistic.service;
 
+import com.a103.backend.statistic.dto.response.StoreDailySalesResponse;
+import com.a103.backend.statistic.dto.response.StoreMonthlySalesResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -22,91 +26,110 @@ public class MerchantSalesRedisService {
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
     private static final DateTimeFormatter DAILY_KEY_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMdd");
     private static final DateTimeFormatter MONTHLY_KEY_FORMATTER = DateTimeFormatter.ofPattern("yyyyMM");
+    private static final BigDecimal KRW_PER_TOKEN = new BigDecimal("1000");
 
     private final StringRedisTemplate stringRedisTemplate;
 
     /**
-     * 결제 성공 후 가맹점 매출 Redis 반영.
+     * 결제 성공 후 가맹점 매출 Redis 반영
      *
-     * - 오늘 일매출만 유지
-     * - 이번 달 월매출만 유지
-     * - 일별 key는 다음 날 00:00:00에 만료
-     * - 월별 key는 다음 달 1일 00:00:00에 만료
+     * 저장 기준:
+     * - Redis에는 원화(Long) 기준으로만 저장
+     * - 토큰값은 조회 시 원화 / 1000 으로 계산
      *
-     * 저장 구조:
-     * - 일매출: store:sales:daily:{yyyyMMdd}   (Hash)
-     *      field = {storeId}
-     *      value = 오늘 해당 가맹점 누적 매출(원화)
+     * key 구조:
+     * - 일매출:   store:sales:daily:{yyyyMMdd}
+     * - 월매출:   store:sales:monthly:{yyyyMM}
      *
-     * - 월매출: store:sales:monthly:{yyyyMM}   (Hash)
-     *      field = {storeId}
-     *      value = 이번 달 해당 가맹점 누적 매출(원화)
+     * field:
+     * - storeUserId
+     *
+     * value:
+     * - 누적 원화 금액
      */
-    public void increaseSales(Integer storeUserId, Long amount) {
-        validateInput(storeUserId, amount);
+    public void increaseSales(Integer storeUserId, Long amountKrw) {
+        validateInput(storeUserId, amountKrw);
 
         try {
-            incrementDailySales(storeUserId, amount);
-            incrementMonthlySales(storeUserId, amount);
+            incrementDailySales(storeUserId, amountKrw);
+            incrementMonthlySales(storeUserId, amountKrw);
         } catch (Exception e) {
-            log.error("가맹점 매출 Redis 반영 실패. storeUserId={}, amount={}", storeUserId, amount, e);
+            log.error("가맹점 매출 Redis 반영 실패. storeUserId={}, amountKrw={}", storeUserId, amountKrw, e);
         }
     }
 
     /**
      * 오늘 특정 가맹점 일매출 조회
      */
-    public long getTodaySales(Integer storeUserId) {
+    public StoreDailySalesResponse getTodaySales(Integer storeUserId) {
         Objects.requireNonNull(storeUserId, "storeUserId must not be null");
 
-        String key = buildTodayDailyKey();
+        String statDate = LocalDate.now(KST).format(DAILY_KEY_FORMATTER);
+        String key = buildDailyKey(statDate);
         Object value = stringRedisTemplate.opsForHash().get(key, String.valueOf(storeUserId));
-        return parseLong(value);
+
+        long salesAmountKrw = parseLong(value);
+
+        return StoreDailySalesResponse.builder()
+                .storeUserId(storeUserId)
+                .statDate(statDate)
+                .salesAmountKrw(salesAmountKrw)
+                .salesAmountToken(convertKrwToToken(salesAmountKrw))
+                .build();
     }
 
     /**
      * 이번 달 특정 가맹점 월매출 조회
      */
-    public long getCurrentMonthSales(Integer storeUserId) {
+    public StoreMonthlySalesResponse getCurrentMonthSales(Integer storeUserId) {
         Objects.requireNonNull(storeUserId, "storeUserId must not be null");
 
-        String key = buildCurrentMonthKey();
+        String statMonth = YearMonth.now(KST).format(MONTHLY_KEY_FORMATTER);
+        String key = buildMonthlyKey(statMonth);
         Object value = stringRedisTemplate.opsForHash().get(key, String.valueOf(storeUserId));
-        return parseLong(value);
+
+        long salesAmountKrw = parseLong(value);
+
+        return StoreMonthlySalesResponse.builder()
+                .storeUserId(storeUserId)
+                .statMonth(statMonth)
+                .salesAmountKrw(salesAmountKrw)
+                .salesAmountToken(convertKrwToToken(salesAmountKrw))
+                .build();
     }
 
-    private void incrementDailySales(Integer storeUserId, Long amount) {
-        String key = buildTodayDailyKey();
+    private void incrementDailySales(Integer storeUserId, Long amountKrw) {
+        String statDate = LocalDate.now(KST).format(DAILY_KEY_FORMATTER);
+        String key = buildDailyKey(statDate);
         String field = String.valueOf(storeUserId);
 
         HashOperations<String, Object, Object> ops = stringRedisTemplate.opsForHash();
-        ops.increment(key, field, amount);
+        ops.increment(key, field, amountKrw);
 
         expireAtNextDayMidnight(key);
     }
 
-    private void incrementMonthlySales(Integer storeUserId, Long amount) {
-        String key = buildCurrentMonthKey();
+    private void incrementMonthlySales(Integer storeUserId, Long amountKrw) {
+        String statMonth = YearMonth.now(KST).format(MONTHLY_KEY_FORMATTER);
+        String key = buildMonthlyKey(statMonth);
         String field = String.valueOf(storeUserId);
 
         HashOperations<String, Object, Object> ops = stringRedisTemplate.opsForHash();
-        ops.increment(key, field, amount);
+        ops.increment(key, field, amountKrw);
 
         expireAtNextMonthStart(key);
     }
 
-    private String buildTodayDailyKey() {
-        String day = LocalDate.now(KST).format(DAILY_KEY_FORMATTER);
-        return "store:sales:daily:" + day;
+    private String buildDailyKey(String statDate) {
+        return "store:sales:daily:" + statDate;
     }
 
-    private String buildCurrentMonthKey() {
-        String month = YearMonth.now(KST).format(MONTHLY_KEY_FORMATTER);
-        return "store:sales:monthly:" + month;
+    private String buildMonthlyKey(String statMonth) {
+        return "store:sales:monthly:" + statMonth;
     }
 
     /**
-     * 다음 날 00:00:00 KST 기준으로 만료
+     * 다음 날 00:00:00 KST 만료
      */
     private void expireAtNextDayMidnight(String key) {
         LocalDateTime nextMidnight = LocalDate.now(KST).plusDays(1).atStartOfDay();
@@ -119,7 +142,7 @@ public class MerchantSalesRedisService {
     }
 
     /**
-     * 다음 달 1일 00:00:00 KST 기준으로 만료
+     * 다음 달 1일 00:00:00 KST 만료
      */
     private void expireAtNextMonthStart(String key) {
         LocalDateTime nextMonthStart = YearMonth.now(KST).plusMonths(1).atDay(1).atStartOfDay();
@@ -131,12 +154,17 @@ public class MerchantSalesRedisService {
         }
     }
 
-    private void validateInput(Integer storeUserId, Long amount) {
-        Objects.requireNonNull(storeUserId, "storeUserId must not be null");
-        Objects.requireNonNull(amount, "amount must not be null");
+    private BigDecimal convertKrwToToken(long amountKrw) {
+        return BigDecimal.valueOf(amountKrw)
+                .divide(KRW_PER_TOKEN, 3, RoundingMode.HALF_UP);
+    }
 
-        if (amount < 0) {
-            throw new IllegalArgumentException("amount must be greater than or equal to 0");
+    private void validateInput(Integer storeUserId, Long amountKrw) {
+        Objects.requireNonNull(storeUserId, "storeUserId must not be null");
+        Objects.requireNonNull(amountKrw, "amountKrw must not be null");
+
+        if (amountKrw < 0) {
+            throw new IllegalArgumentException("amountKrw must be greater than or equal to 0");
         }
     }
 
