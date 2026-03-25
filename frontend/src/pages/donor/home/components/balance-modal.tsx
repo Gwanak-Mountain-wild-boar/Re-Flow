@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Card from '@/components/card';
 import Button from '@/components/button/button';
 import { postCharge } from '@/api/charge';
+import { postRefund } from '@/api/refund';
 
 // ---------------------------------------------------------------------------
 // 타입
@@ -30,6 +31,7 @@ interface BalanceModalProps {
 export function BalanceModal({ onClose, balanceRFL, balanceKRW }: BalanceModalProps) {
   const [activeTab, setActiveTab] = useState<TabType>('charge');
   const [amountInput, setAmountInput] = useState('');
+  const [pinCode, setPinCode] = useState('');
   const queryClient = useQueryClient();
 
   // 파생 값
@@ -40,6 +42,7 @@ export function BalanceModal({ onClose, balanceRFL, balanceKRW }: BalanceModalPr
   // 환불 탭: 원화 입력 → RFL 환산
   const refundKRW = activeTab === 'refund' ? rawValue : 0;
   const refundRFL = (refundKRW / 1000).toFixed(3);
+  const refundTokenAmount = refundKRW / 1000;
   const maxRefundKRW = balanceKRW;
 
   const canSubmit = rawValue > 0;
@@ -48,6 +51,7 @@ export function BalanceModal({ onClose, balanceRFL, balanceKRW }: BalanceModalPr
   const handleTabChange = (tab: TabType) => {
     setActiveTab(tab);
     setAmountInput('');
+    setPinCode('');
   };
 
   // 금액 입력 핸들러
@@ -88,13 +92,41 @@ export function BalanceModal({ onClose, balanceRFL, balanceKRW }: BalanceModalPr
     },
   });
 
+  const refundMutation = useMutation({
+    mutationFn: ({ amount, pin }: { amount: number; pin: string }) => postRefund(amount, pin),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['walletBalance'] });
+      alert(
+        `환불 신청 완료\n환불 금액: ${data.data.refundCashAmount.toLocaleString()}원\ntxHash: ${data.data.onchainTxHash}`,
+      );
+      onClose();
+    },
+    onError: (err: unknown) => {
+      const message: string =
+        (err as any)?.response?.data?.message ?? '환불 처리 중 오류가 발생했습니다.';
+      if (message.includes('핀번호가 일치하지 않습니다')) {
+        alert('핀번호가 일치하지 않습니다. 다시 입력해주세요.');
+        setPinCode('');
+        return;
+      }
+      alert(message);
+    },
+  });
+
   const handleSubmit = () => {
     if (activeTab === 'charge') {
       chargeMutation.mutate(chargeRFL * 1000); // RFL → KRW
     } else {
-      // 환불은 추후 연결
-      alert('환불 신청이 완료되었습니다!');
-      onClose();
+      if (refundTokenAmount <= 0) return;
+      if (!Number.isInteger(refundTokenAmount)) {
+        alert('환불은 정수 토큰 단위만 가능합니다.');
+        return;
+      }
+      if (pinCode.length !== 6) {
+        alert('PIN 번호 6자리를 입력해주세요.');
+        return;
+      }
+      refundMutation.mutate({ amount: refundTokenAmount, pin: pinCode });
     }
   };
 
@@ -248,6 +280,33 @@ export function BalanceModal({ onClose, balanceRFL, balanceKRW }: BalanceModalPr
           </div>
 
           {/* -------------------------------------------------------------- */}
+          {/* 환불 탭: PIN 번호 입력                                          */}
+          {/* -------------------------------------------------------------- */}
+          {activeTab === 'refund' && (
+            <div className="flex flex-col gap-3">
+              <p
+                style={{
+                  fontSize: 'var(--font-body)',
+                  fontWeight: 'var(--weight-semibold)',
+                  color: 'var(--foreground)',
+                }}
+              >
+                PIN 번호
+              </p>
+              <input
+                className="input-base text-center"
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                placeholder="6자리 PIN 번호"
+                value={pinCode}
+                onChange={(e) => setPinCode(e.target.value.replace(/[^0-9]/g, ''))}
+                style={{ letterSpacing: '0.4em' }}
+              />
+            </div>
+          )}
+
+          {/* -------------------------------------------------------------- */}
           {/* 안내 문구                                                        */}
           {/* -------------------------------------------------------------- */}
           <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>
@@ -263,10 +322,15 @@ export function BalanceModal({ onClose, balanceRFL, balanceKRW }: BalanceModalPr
             variant={activeTab === 'charge' ? 'primary' : 'danger'}
             size="lg"
             fullWidth
-            disabled={!canSubmit || chargeMutation.isPending}
+            disabled={
+              !canSubmit ||
+              chargeMutation.isPending ||
+              refundMutation.isPending ||
+              (activeTab === 'refund' && pinCode.length !== 6)
+            }
             onClick={handleSubmit}
           >
-            {chargeMutation.isPending
+            {chargeMutation.isPending || refundMutation.isPending
               ? '처리 중...'
               : canSubmit
                 ? activeTab === 'charge'
