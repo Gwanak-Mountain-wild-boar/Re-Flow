@@ -1,31 +1,33 @@
 package com.a103.backend.payment.service;
 
 import com.a103.backend.payment.dto.redis.PaymentIntentRedisDto;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
-
-import java.time.Duration;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
-import java.util.Optional;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class PaymentIntentRedisService {
 
-    private static final Duration PENDING_TTL = Duration.ofMinutes(5);
-    private static final Duration FINAL_STATE_TTL = Duration.ofMinutes(1);
+    private static final String KEY_PREFIX = "payment:intent:";
+    private static final long TTL_MINUTES = 5L;
+    private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
-    private final StringRedisTemplate stringRedisTemplate;
+    private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
 
-    public PaymentIntentRedisDto create(Integer storeId, String storeName, Long amount) {
-        String paymentId = UUID.randomUUID().toString().replace("-", "");
-        Instant now = Instant.now();
-        Instant expiredAt = now.plus(5, ChronoUnit.MINUTES);
+    public PaymentIntentRedisDto create(Integer storeId, String storeName, BigDecimal amount) {
+        String paymentId = generatePaymentId();
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime expiredAt = now.plusMinutes(TTL_MINUTES);
 
         PaymentIntentRedisDto dto = PaymentIntentRedisDto.builder()
                 .paymentId(paymentId)
@@ -33,59 +35,81 @@ public class PaymentIntentRedisService {
                 .storeName(storeName)
                 .amount(amount)
                 .status("pending")
-                .createdAt(now.toString())
-                .expiredAt(expiredAt.toString())
+                .createdAt(now.format(DATE_TIME_FORMATTER))
+                .expiredAt(expiredAt.format(DATE_TIME_FORMATTER))
                 .build();
 
-        save(dto, PENDING_TTL);
+        save(dto);
         return dto;
     }
 
     public Optional<PaymentIntentRedisDto> get(String paymentId) {
+        String key = buildKey(paymentId);
+        String value = redisTemplate.opsForValue().get(key);
+
+        if (value == null || value.isBlank()) {
+            return Optional.empty();
+        }
+
         try {
-            String value = stringRedisTemplate.opsForValue().get(buildKey(paymentId));
-            if (value == null) {
-                return Optional.empty();
-            }
             return Optional.of(objectMapper.readValue(value, PaymentIntentRedisDto.class));
-        } catch (Exception e) {
-            throw new RuntimeException("결제 요청 Redis 조회 실패", e);
+        } catch (JsonProcessingException e) {
+            return Optional.empty();
         }
     }
 
     public void markCompleted(String paymentId) {
-        PaymentIntentRedisDto dto = get(paymentId)
-                .orElseThrow(() -> new RuntimeException("결제 요청이 존재하지 않습니다. paymentId=" + paymentId));
+        PaymentIntentRedisDto dto = get(paymentId).orElse(null);
+        if (dto == null) {
+            return;
+        }
 
         dto.setStatus("completed");
-        save(dto, FINAL_STATE_TTL);
+        save(dto);
     }
 
     public void markExpired(String paymentId) {
-        PaymentIntentRedisDto dto = get(paymentId)
-                .orElseThrow(() -> new RuntimeException("결제 요청이 존재하지 않습니다. paymentId=" + paymentId));
+        PaymentIntentRedisDto dto = get(paymentId).orElse(null);
+        if (dto == null) {
+            return;
+        }
 
         dto.setStatus("expired");
-        save(dto, FINAL_STATE_TTL);
+        save(dto);
     }
 
     public boolean isExpired(PaymentIntentRedisDto dto) {
-        return Instant.now().isAfter(Instant.parse(dto.getExpiredAt()));
+        if (dto == null || dto.getExpiredAt() == null) {
+            return true;
+        }
+
+        LocalDateTime expiredAt = LocalDateTime.parse(dto.getExpiredAt(), DATE_TIME_FORMATTER);
+        return LocalDateTime.now().isAfter(expiredAt);
     }
 
-    private void save(PaymentIntentRedisDto dto, Duration ttl) {
+    private void save(PaymentIntentRedisDto dto) {
         try {
-            stringRedisTemplate.opsForValue().set(
-                    buildKey(dto.getPaymentId()),
-                    objectMapper.writeValueAsString(dto),
-                    ttl
-            );
-        } catch (Exception e) {
-            throw new RuntimeException("결제 요청 Redis 저장 실패", e);
+            String key = buildKey(dto.getPaymentId());
+            String value = objectMapper.writeValueAsString(dto);
+
+            long ttlSeconds = calculateTtlSeconds(dto);
+            redisTemplate.opsForValue().set(key, value, ttlSeconds, TimeUnit.SECONDS);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("payment intent redis 저장 실패", e);
         }
     }
 
+    private long calculateTtlSeconds(PaymentIntentRedisDto dto) {
+        LocalDateTime expiredAt = LocalDateTime.parse(dto.getExpiredAt(), DATE_TIME_FORMATTER);
+        long seconds = java.time.Duration.between(LocalDateTime.now(), expiredAt).getSeconds();
+        return Math.max(seconds, 1L);
+    }
+
     private String buildKey(String paymentId) {
-        return "payment:intent:" + paymentId;
+        return KEY_PREFIX + paymentId;
+    }
+
+    private String generatePaymentId() {
+        return "pay_" + UUID.randomUUID().toString().replace("-", "");
     }
 }

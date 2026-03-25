@@ -4,24 +4,26 @@ import com.a103.backend.account.entity.Account;
 import com.a103.backend.account.repository.AccountRepository;
 import com.a103.backend.blockchain.dto.response.MintTokenResponse;
 import com.a103.backend.blockchain.service.BlockchainManagerService;
-import com.a103.backend.common.exception.BusinessException;
 import com.a103.backend.charge.dto.request.ChargeRequest;
 import com.a103.backend.charge.dto.response.ChargeResponse;
+import com.a103.backend.common.exception.BusinessException;
+import com.a103.backend.common.security.CurrentUserProvider;
 import com.a103.backend.transaction.entity.Transaction;
 import com.a103.backend.transaction.repository.TransactionRepository;
 import com.a103.backend.user.entity.User;
 import com.a103.backend.user.repository.UserRepository;
 import jakarta.transaction.Transactional;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
-import org.springframework.stereotype.Service;
-
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
 
 @Slf4j
 @Service
@@ -29,23 +31,27 @@ import java.time.LocalDateTime;
 @Transactional
 public class ChargeService {
 
+    private static final ZoneId KOREA_ZONE = ZoneId.of("Asia/Seoul");
+    private static final DateTimeFormatter PERIOD_FORMATTER = DateTimeFormatter.ofPattern("yyyyMM");
+
     private final UserRepository userRepository;
     private final AccountRepository accountRepository;
     private final TransactionRepository transactionRepository;
     private final BlockchainManagerService blockchainManagerService;
     private final ChargeLockService issuanceLockService;
     private final ChargeIdempotencyService issuanceIdempotencyService;
+    private final CurrentUserProvider currentUserProvider;
 
     /**
      * 기부자의 현금 -> 토큰 발급 요청을 처리한다.
      */
     public ChargeResponse issueDonationToken(
-            Authentication authentication,
+            String authorizationHeader,
             ChargeRequest request,
             String idempotencyKey
     ) throws Exception {
 
-        Integer loginUserId = extractUserId(authentication);
+        Integer loginUserId = currentUserProvider.getCurrentUserId(authorizationHeader);
         validateRequest(request);
 
         boolean reserved = issuanceIdempotencyService.reserve(idempotencyKey);
@@ -103,7 +109,7 @@ public class ChargeService {
                     donor.getUserId(),
                     BigDecimal.valueOf(request.getAmount())
                             .divide(BigDecimal.valueOf(1000), 3, RoundingMode.DOWN),
-                    request.getPeriod(),
+                    currentPeriod(),
                     mintResult.getTransactionHash(),
                     idempotencyKey
             );
@@ -130,13 +136,6 @@ public class ChargeService {
         }
     }
 
-    private Integer extractUserId(Authentication authentication) {
-//        CustomUserPrincipal principal = (CustomUserPrincipal) authentication.getPrincipal();
-//        return principal.getUserId();
-//        return Integer.valueOf(authentication.getName());
-        return 10001; // 테스트용 임시
-    }
-
     private void validateRequest(ChargeRequest request) {
         if (request.getAccountId() == null) {
             throw new BusinessException(
@@ -150,14 +149,6 @@ public class ChargeService {
             throw new BusinessException(
                     "INVALID_REQUEST",
                     "amount must be greater than 0",
-                    HttpStatus.BAD_REQUEST
-            );
-        }
-
-        if (request.getPeriod() == null || !request.getPeriod().matches("^\\d{6}$")) {
-            throw new BusinessException(
-                    "INVALID_REQUEST",
-                    "period must be in yyyymm format",
                     HttpStatus.BAD_REQUEST
             );
         }
@@ -238,5 +229,9 @@ public class ChargeService {
                     HttpStatus.INTERNAL_SERVER_ERROR
             );
         }
+    }
+
+    private String currentPeriod() {
+        return YearMonth.now(KOREA_ZONE).format(PERIOD_FORMATTER);
     }
 }

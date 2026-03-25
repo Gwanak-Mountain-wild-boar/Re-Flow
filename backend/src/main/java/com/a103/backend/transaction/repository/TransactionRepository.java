@@ -23,7 +23,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, Intege
                   and (:period is null or t.period = :period)
                   and t.transactionType = :transactionType
             """)
-    Long sumAmountByReceiverIdAndPeriodAndType(
+    BigDecimal sumTokenAmountByReceiverIdAndPeriodAndType(
             @Param("receiverId") Integer receiverId,
             @Param("period") String period,
             @Param("transactionType") Transaction.TransactionType transactionType
@@ -36,7 +36,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, Intege
                   and (:period is null or t.period = :period)
                   and t.transactionType = :transactionType
             """)
-    Long sumAmountBySenderIdAndPeriodAndType(
+    BigDecimal sumTokenAmountBySenderIdAndPeriodAndType(
             @Param("senderId") Integer senderId,
             @Param("period") String period,
             @Param("transactionType") Transaction.TransactionType transactionType
@@ -50,7 +50,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, Intege
                   and t.receiverId = :receiverId
                   and t.period = :period
             """)
-    Long sumPaymentAmountBySenderIdAndReceiverIdAndPeriod(
+    BigDecimal sumPaymentTokenAmountBySenderIdAndReceiverIdAndPeriod(
             @Param("senderId") Integer senderId,
             @Param("receiverId") Integer receiverId,
             @Param("period") String period,
@@ -112,5 +112,4 @@ public interface TransactionRepository extends JpaRepository<Transaction, Intege
             Transaction.TransactionType transactionType,
             Pageable pageable
     );
-
 }

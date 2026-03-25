@@ -7,22 +7,25 @@ import com.a103.backend.charge.service.ChargeService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.security.core.Authentication;
 
 @RestController
 @RequestMapping("/charge")
 @RequiredArgsConstructor
 public class ChargeController {
 
-    private final ChargeService issuanceService;
+    private final ChargeService chargeService;
 
     @PostMapping
     public ApiResponse<ChargeResponse> issueDonationToken(
-            Authentication authentication,
+            @RequestHeader("Authorization") String authorizationHeader,
             @RequestHeader("Idempotency-Key") String idempotencyKey,
             @Valid @RequestBody ChargeRequest request
     ) throws Exception {
-        ChargeResponse response = issuanceService.issueDonationToken(authentication, request, idempotencyKey);
+        ChargeResponse response = chargeService.issueDonationToken(
+                authorizationHeader,
+                request,
+                idempotencyKey
+        );
         return ApiResponse.ok(response);
     }
 }
