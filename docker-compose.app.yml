@@ -27,6 +27,7 @@ services:
       - BLOCKCHAIN_TOKEN_CONTRACT_ADDRESS=${BLOCKCHAIN_TOKEN_CONTRACT_ADDRESS}
       - BLOCKCHAIN_PLATFORM_CONTRACT_ADDRESS=${BLOCKCHAIN_PLATFORM_CONTRACT_ADDRESS}
       - BLOCKCHAIN_CHAIN_ID=${BLOCKCHAIN_CHAIN_ID}
+      - TZ=Asia/Seoul   
     expose:
       - "8080"
     networks:
@@ -53,6 +54,7 @@ services:
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - TZ=Asia/Seoul   
     expose:
       - "8000"
     networks:
