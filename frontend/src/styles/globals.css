@@ -293,6 +293,12 @@ a {
 
 .bg-primary-gradient {
   background: linear-gradient(90deg, #ff758e 0%, #f8bf82 100%);
+  color: #ffffff !important;
+}
+
+.bg-primary-gradient * {
+  color: #ffffff !important;
+  text-decoration: none; /* 링크(a) 태그의 밑줄 방지 */
 }
 
 .shadow-primary {
