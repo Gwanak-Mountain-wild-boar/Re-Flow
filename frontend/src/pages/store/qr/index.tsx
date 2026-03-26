@@ -34,12 +34,14 @@ export default function StoreQrPage() {
     setIsExpired(false);
 
     try {
-      const res = await api.post<CreatePaymentResponse>('/api/payments/create', {
-        amount: amountKRW,
-      });
-      setPaymentData(res.data);
+      const res = await api.post<{ status: number; message: string; data: CreatePaymentResponse }>(
+        '/api/payments/create',
+        { amount: amountKRW },
+      );
+      const payment = res.data.data;
+      setPaymentData(payment);
       const secondsRemaining = Math.floor(
-        (new Date(res.data.expiredAt).getTime() - Date.now()) / 1000,
+        (new Date(payment.expiredAt).getTime() - Date.now()) / 1000,
       );
       setSecondsLeft(secondsRemaining);
     } catch {
@@ -75,10 +77,12 @@ export default function StoreQrPage() {
   const { data: statusData } = useQuery({
     queryKey: ['paymentStatus', paymentData?.paymentId],
     queryFn: async (): Promise<PaymentStatusResponse> => {
-      const res = await api.get<PaymentStatusResponse>(
-        `/api/payments/status?paymentId=${paymentData!.paymentId}`,
+      console.log(paymentData)
+      const res = await api.get<{ status: number; message: string; data: PaymentStatusResponse }>(
+        
+        `/api/payments/status/${paymentData!.paymentId}`,
       );
-      return res.data;
+      return res.data.data;
     },
     enabled: !!paymentData && !isExpired,
     refetchInterval: 1500,

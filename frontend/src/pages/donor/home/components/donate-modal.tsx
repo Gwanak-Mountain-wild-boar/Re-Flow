@@ -127,7 +127,7 @@ export function DonateModal({ onClose }: DonateModalProps) {
       const { regionCode } = await getRegionCodeByAddress(
         `${selectedSido} ${selectedSigungu}`,
       );
-      return postDonation({ regionId: regionCode, amount: amountRFL * 1000 });
+      return postDonation({ regionId: regionCode, amount: amountRFL});
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['walletBalance'] });
