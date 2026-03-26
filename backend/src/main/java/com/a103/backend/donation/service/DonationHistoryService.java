@@ -82,9 +82,13 @@ public class DonationHistoryService {
     }
 
     private DonationHistoryItem toItem(Transaction transaction) {
+        Integer regionCode = transaction.getReceiverId();
+        String regionName = resolveRegionName(regionCode);
+
         return new DonationHistoryItem(
                 transaction.getTransactionId(),
-                transaction.getReceiverId(),
+                regionCode,
+                regionName,
                 transaction.getTokenAmount().longValue(),
                 "COMPLETED",
                 transaction.getCreatedAt()
