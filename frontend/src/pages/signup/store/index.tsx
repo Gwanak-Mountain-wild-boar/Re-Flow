@@ -286,7 +286,7 @@ export default function SignupStorePage() {
                   style={{
                     fontSize: "var(--font-body)",
                     fontWeight: "var(--weight-semibold)",
-                    color: "#ffffff",
+                    color: "#var(--foreground)",
                   }}
                 >
                   주소
