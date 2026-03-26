@@ -4,6 +4,8 @@ import { CheckCircle, Clock } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useQuery } from '@tanstack/react-query';
 import api from '@/api/axios';
+import { useAuthStore } from '@/stores/auth-store';
+import { useUserStore } from '@/stores/user-store';
 import PageShell from '@/components/page-shell';
 import Header from '@/components/header';
 import Card from '@/components/card';
@@ -15,6 +17,9 @@ import type { CreatePaymentResponse, PaymentStatusResponse } from '@/types/payme
 // ---------------------------------------------------------------------------
 export default function StoreQrPage() {
   const navigate = useNavigate();
+
+  const userId = useAuthStore((s) => s.userId);
+  const storeName = useUserStore((s) => s.user?.name ?? '가맹점');
 
   const [amountInput, setAmountInput] = useState('');
   const [paymentData, setPaymentData] = useState<CreatePaymentResponse | null>(null);
@@ -138,18 +143,18 @@ export default function StoreQrPage() {
               className="absolute right-4 top-1/2 -translate-y-1/2"
               style={{ fontSize: 'var(--font-body)', color: 'var(--muted-foreground)' }}
             >
-              원
+              RFL
             </span>
           </div>
 
           {amountKRW > 0 && (
             <p style={{ fontSize: 'var(--font-caption)', color: 'var(--primary)' }}>
-              → {(amountKRW / 1000).toFixed(3)} RFL
-            </p>
+              → {(amountKRW * 1000)} 원
+              </p>
           )}
 
           <div className="grid grid-cols-4 gap-2">
-            {[1000, 3000, 5000, 10000].map((amount) => (
+            {[1, 3, 5, 10].map((amount) => (
               <Button
                 key={amount}
                 variant={amountKRW === amount ? 'primary' : 'secondary'}
@@ -157,7 +162,7 @@ export default function StoreQrPage() {
                 fullWidth
                 onClick={() => setAmountInput(String(amount))}
               >
-                {amount >= 10000 ? `${amount / 10000}만원` : `${amount / 1000}천원`}
+                {amount}RFL
               </Button>
             ))}
           </div>
@@ -185,7 +190,17 @@ export default function StoreQrPage() {
                   transition: 'opacity 0.3s ease',
                 }}
               >
-                <QRCodeSVG value={paymentData.qrToken} size={200} level="M" />
+                <QRCodeSVG
+                  value={JSON.stringify({
+                    paymentId: paymentData.paymentId,
+                    storeUserId: userId,
+                    storeName,
+                    amount: amountKRW,
+                    expiredAt: paymentData.expiredAt,
+                  })}
+                  size={200}
+                  level="M"
+                />
               </div>
 
               <div className="text-center">
@@ -196,7 +211,7 @@ export default function StoreQrPage() {
                     color: 'var(--foreground)',
                   }}
                 >
-                  {(amountKRW / 1000).toFixed(3)} RFL
+                  {(amountKRW).toFixed(3)} RFL
                 </p>
                 <p
                   style={{
@@ -205,7 +220,7 @@ export default function StoreQrPage() {
                     marginTop: 4,
                   }}
                 >
-                  ≈ {amountKRW.toLocaleString()}원
+                  ≈ {(amountKRW* 1000).toFixed(3)}원
                 </p>
               </div>
 
