@@ -232,7 +232,7 @@ export function PaymentHistoryPage() {
                       flexShrink: 0,
                     }}
                   >
-                    +{item.tokenAmount.toLocaleString()} TOK
+                    +{item.tokenAmount.toLocaleString()} RFL
                   </p>
                 </div>
               </Card>
