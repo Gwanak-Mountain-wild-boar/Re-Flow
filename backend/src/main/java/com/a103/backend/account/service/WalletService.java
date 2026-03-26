@@ -49,8 +49,7 @@ public class WalletService {
             } else {
                 balance = blockchainManagerService.getStoreAccrued(account.getWalletAddress());
             }
-
-            return new WalletBalanceResponse(account.getStatus().name(), balance.longValue()/1000);
+            return new WalletBalanceResponse(account.getStatus().name(), balance.longValue());
         } catch (Exception exception) {
             throw WalletException.walletNotFound();
         }
