@@ -47,10 +47,25 @@ export default function BeneficiaryScanPage() {
         setPermission('granted');
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
-          videoRef.current.onloadedmetadata = () => {
-              videoRef.current?.play();
+          // 즉시 play 시도, 성공하면 scanLoop 시작
+          try {
+            // eslint-disable-next-line @typescript-eslint/no-floating-promises
+            videoRef.current.play().then(() => {
               scanLoop();
-            };
+            }).catch(() => {
+              // play() 거부 시 onloadedmetadata 폴백 사용
+            });
+          } catch {}
+
+          videoRef.current.onloadedmetadata = () => {
+            videoRef.current?.play().catch(() => {});
+            scanLoop();
+          };
+
+          // safety fallback: 메타데이터나 play가 안 올 경우 보장적으로 scanLoop 실행
+          setTimeout(() => {
+            if (!isScanningRef.current) scanLoop();
+          }, 300);
         }
       } catch (err) {
         if ((err as Error).name === 'NotAllowedError') {
@@ -62,10 +77,19 @@ export default function BeneficiaryScanPage() {
             setPermission('granted');
             if (videoRef.current) {
               videoRef.current.srcObject = stream;
+              try {
+                // eslint-disable-next-line @typescript-eslint/no-floating-promises
+                videoRef.current.play().then(() => scanLoop()).catch(() => {});
+              } catch {}
+
               videoRef.current.onloadedmetadata = () => {
-              videoRef.current?.play();
-              scanLoop();
-            };
+                videoRef.current?.play().catch(() => {});
+                scanLoop();
+              };
+
+              setTimeout(() => {
+                if (!isScanningRef.current) scanLoop();
+              }, 300);
             }
           } catch {
             setPermission('denied');
@@ -82,7 +106,6 @@ export default function BeneficiaryScanPage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
   // ---------------------------------------------------------------------------
   // QR 스캔 루프
   // ---------------------------------------------------------------------------
