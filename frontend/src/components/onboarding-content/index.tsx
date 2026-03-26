@@ -359,7 +359,7 @@ export default function OnboardingContent() {
     [selectedRegion, selectedDistrict, activeTab],
   );
   const districts = Object.keys(REGION_DATA[selectedRegion].districts);
-  const { stroke, fill } = CHART_COLORS[activeTab];
+  const { stroke } = CHART_COLORS[activeTab];
 
   const handleRegionChange = (value: RegionKey) => {
     setSelectedRegion(value);
