@@ -1,25 +1,18 @@
 package com.a103.backend.region.controller;
 
+import com.a103.backend.common.dto.ApiResponse;
 import com.a103.backend.common.dto.ValidationErrorResponse;
 import com.a103.backend.region.dto.request.RegionCodeRequest;
-import com.a103.backend.region.dto.response.RegionCodeResponse;
-import com.a103.backend.region.dto.response.SidoListResponse;
-import com.a103.backend.region.dto.response.SigunguListResponse;
+import com.a103.backend.region.dto.response.*;
 import com.a103.backend.region.service.RegionService;
 import com.a103.backend.region.dto.request.RegionDonationDetailRequest;
-import com.a103.backend.region.dto.response.RegionDonationStatusResponse;
 import com.a103.backend.statistic.service.InvalidStatisticPeriodException;
 import com.a103.backend.statistic.service.StatisticService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/region")
@@ -68,5 +61,21 @@ public class RegionController {
             return ResponseEntity.badRequest()
                     .body(new ValidationErrorResponse(exception.getReason()));
         }
+    }
+
+    @Operation(
+            summary = "지역별 현재 달 결제 내역 조회",
+            description = "가맹점의 region_id 기준으로 현재 달 PAYMENT 거래 내역을 조회합니다."
+    )
+    @GetMapping("/{regionId}/payments")
+    public ResponseEntity<ApiResponse<RegionPaymentHistoryResponse>> getCurrentMonthPayments(
+            @PathVariable Integer regionId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        RegionPaymentHistoryResponse response =
+                regionService.getCurrentMonthPaymentHistories(regionId, page, size);
+
+        return ResponseEntity.ok(ApiResponse.ok(response));
     }
 }

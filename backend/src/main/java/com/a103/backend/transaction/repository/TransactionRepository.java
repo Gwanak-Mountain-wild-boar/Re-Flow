@@ -1,7 +1,9 @@
 package com.a103.backend.transaction.repository;
 
 import com.a103.backend.batch.dto.PaymentSummary;
+import com.a103.backend.region.dto.response.RegionPaymentHistoryItem;
 import com.a103.backend.transaction.entity.Transaction;
+import com.a103.backend.user.entity.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -110,6 +112,46 @@ public interface TransactionRepository extends JpaRepository<Transaction, Intege
     Page<Transaction> findByReceiverIdAndTransactionType(
             Integer receiverId,
             Transaction.TransactionType transactionType,
+            Pageable pageable
+    );
+
+    @Query(
+            value = """
+                select new com.a103.backend.region.dto.response.RegionPaymentHistoryItem(
+                    t.transactionId,
+                    t.senderId,
+                    t.receiverId,
+                    u.name,
+                    u.regionCode,
+                    t.tokenAmount,
+                    0L,
+                    t.period,
+                    t.onchainTxHash,
+                    t.createdAt
+                )
+                from Transaction t
+                join User u on t.receiverId = u.userId
+                where t.transactionType = :transactionType
+                  and u.roleType = :roleType
+                  and u.regionCode = :regionId
+                  and t.period = :period
+                order by t.createdAt desc
+                """,
+            countQuery = """
+                select count(t)
+                from Transaction t
+                join User u on t.receiverId = u.userId
+                where t.transactionType = :transactionType
+                  and u.roleType = :roleType
+                  and u.regionCode = :regionId
+                  and t.period = :period
+                """
+    )
+    Page<RegionPaymentHistoryItem> findRegionPaymentHistories(
+            @Param("regionId") Integer regionId,
+            @Param("period") String period,
+            @Param("transactionType") Transaction.TransactionType transactionType,
+            @Param("roleType") User.RoleType roleType,
             Pageable pageable
     );
 }
