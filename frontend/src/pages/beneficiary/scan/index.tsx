@@ -41,7 +41,7 @@ export default function BeneficiaryScanPage() {
     const startCamera = async () => {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { exact: 'environment' } },
+          video: { facingMode: { ideal: 'environment' } },
         });
         streamRef.current = stream;
         setPermission('granted');
