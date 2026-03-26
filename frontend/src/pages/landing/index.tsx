@@ -92,12 +92,40 @@ export default function OnboardingPage() {
 
       const curve = new THREE.CatmullRomCurve3(points);
       const geometry = new THREE.TubeGeometry(curve, 100, 0.2, 20, true);
+      // 버텍스 색상 배열 생성
+      const positionAttr = geometry.attributes.position;
+      const colors = [];
+      const colorStart = new THREE.Color(0xd693bb); // --primary
+      const colorEnd = new THREE.Color(0xe8a37f); // --primary-strong
+
+      // X축 범위 계산
+      let minX = Infinity;
+      let maxX = -Infinity;
+      for (let i = 0; i < positionAttr.count; i++) {
+        const x = positionAttr.getX(i);
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+      }
+
+      // X 위치를 0~1로 정규화해서 색상 보간
+      for (let i = 0; i < positionAttr.count; i++) {
+        const x = positionAttr.getX(i);
+        const t = (x - minX) / (maxX - minX);
+        const color = colorStart.clone().lerp(colorEnd, t);
+        colors.push(color.r, color.g, color.b);
+      }
+
+      geometry.setAttribute(
+        "color",
+        new THREE.Float32BufferAttribute(colors, 3),
+      );
+
       const material = new THREE.MeshStandardMaterial({
-        color: 0xd693bb,
+        vertexColors: true,
         metalness: 0.3,
         roughness: 0.4,
         emissive: 0xf4dce9,
-        emissiveIntensity: 0.5,
+        emissiveIntensity: 0.4,
         transparent: true,
         opacity: 0.85,
       });
