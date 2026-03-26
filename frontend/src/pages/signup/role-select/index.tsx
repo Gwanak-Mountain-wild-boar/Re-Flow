@@ -29,15 +29,15 @@ export default function SignupRolePage() {
             <SignupRoleCard
               title="기부자"
               description="기부를 통해 지역 사회에 기여하고 투명한 사용 내역을 확인합니다"
-              accent="pink"
-              icon="heart"
+              accent="purple"
+              icon="wallet"
               onClick={() => navigate(ROUTES.SIGNUP_DONOR)}
             />
             <SignupRoleCard
               title="수혜자"
               description="발급받은 바우처로 가맹점에서 결제하고 사용 내역을 관리합니다"
-              accent="purple"
-              icon="wallet"
+              accent="pink"
+              icon="heart"
               onClick={() => navigate(ROUTES.SIGNUP_BENEFICIARY)}
             />
             <SignupRoleCard
