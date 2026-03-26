@@ -8,10 +8,11 @@ import lombok.Getter;
 @Getter
 @AllArgsConstructor
 public class RegionPaymentHistoryItem {
-
     private Integer transactionId;
-    private Integer senderId;
-    private Integer receiverId;
+    private Integer beneficiaryId;
+    private Integer storeId;
+    private String storeName;
+    private Integer regionId;
     private BigDecimal tokenAmount;
     private Long cashAmount;
     private String period;
