@@ -64,17 +64,18 @@ public class RegionController {
     }
 
     @Operation(
-            summary = "지역별 현재 달 결제 내역 조회",
-            description = "가맹점의 region_id 기준으로 현재 달 PAYMENT 거래 내역을 조회합니다."
+            summary = "지역별 결제 내역 조회",
+            description = "가맹점의 region_id 기준으로 특정 period(yyyyMM)의 PAYMENT 거래 내역을 조회합니다."
     )
     @GetMapping("/{regionId}/payments")
-    public ResponseEntity<ApiResponse<RegionPaymentHistoryResponse>> getCurrentMonthPayments(
+    public ResponseEntity<ApiResponse<RegionPaymentHistoryResponse>> getPaymentsByPeriod(
             @PathVariable Integer regionId,
+            @RequestParam String period,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
         RegionPaymentHistoryResponse response =
-                regionService.getCurrentMonthPaymentHistories(regionId, page, size);
+                regionService.getPaymentHistories(regionId, period, page, size);
 
         return ResponseEntity.ok(ApiResponse.ok(response));
     }
