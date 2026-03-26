@@ -1,22 +1,24 @@
 package com.a103.backend.region.service;
 
-import com.a103.backend.region.dto.response.RegionCodeResponse;
-import com.a103.backend.region.dto.response.RegionDonationDetailResponse;
-import com.a103.backend.region.dto.response.RegionDonationStatusItem;
-import com.a103.backend.region.dto.response.RegionDonationStatusResponse;
-import com.a103.backend.region.dto.response.RegionDonationTrendItem;
-import com.a103.backend.region.dto.response.SidoListResponse;
-import com.a103.backend.region.dto.response.SigunguItem;
-import com.a103.backend.region.dto.response.SigunguListResponse;
+import com.a103.backend.region.dto.response.*;
 import com.a103.backend.region.entity.Region;
 import com.a103.backend.region.repository.RegionRepository;
 
+import java.math.BigDecimal;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
 import com.a103.backend.statistic.repository.StatisticsRepository;
 import com.a103.backend.statistic.service.InvalidStatisticPeriodException;
+import com.a103.backend.transaction.entity.Transaction;
+import com.a103.backend.transaction.repository.TransactionRepository;
+import com.a103.backend.user.entity.User;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,8 +26,12 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class RegionService {
+    private static final ZoneId KOREA_ZONE = ZoneId.of("Asia/Seoul");
+    private static final DateTimeFormatter PERIOD_FORMATTER = DateTimeFormatter.ofPattern("yyyyMM");
+
     private final RegionRepository regionRepository;
     private final StatisticsRepository statisticsRepository;
+    private final TransactionRepository transactionRepository;
 
     public RegionCodeResponse findRegionCode(String address) {
         String normalized = address == null ? "" : address.trim().replaceAll("\\s+", " ");
@@ -61,8 +67,6 @@ public class RegionService {
 
         return new SigunguListResponse(sido, items);
     }
-
-
 
     public RegionDonationStatusResponse getRegionDonationStatus(Integer period) {
         validatePeriod(period);
@@ -157,5 +161,64 @@ public class RegionService {
         if (month < 1 || month > 12) {
             throw new InvalidStatisticPeriodException("period의 월 정보가 올바르지 않습니다.");
         }
+    }
+
+    public RegionPaymentHistoryResponse getCurrentMonthPaymentHistories(
+            Integer regionId,
+            int page,
+            int size
+    ) {
+        validatePageRequest(regionId, page, size);
+
+        String currentPeriod = currentPeriod();
+
+        Page<RegionPaymentHistoryItem> rawPage =
+                transactionRepository.findRegionPaymentHistories(
+                        regionId,
+                        currentPeriod,
+                        Transaction.TransactionType.PAYMENT,
+                        User.RoleType.STORE,
+                        PageRequest.of(page, size)
+                );
+
+        List<RegionPaymentHistoryItem> items = rawPage.getContent().stream()
+                .map(item -> new RegionPaymentHistoryItem(
+                        item.getTransactionId(),
+                        item.getBeneficiaryId(),
+                        item.getStoreId(),
+                        item.getStoreName(),
+                        item.getRegionId(),
+                        item.getTokenAmount(),
+                        toCashAmount(item.getTokenAmount()),
+                        item.getPeriod(),
+                        item.getOnchainTxHash(),
+                        item.getCreatedAt()
+                ))
+                .toList();
+
+        return new RegionPaymentHistoryResponse(
+                rawPage.getNumber(),
+                rawPage.getSize(),
+                rawPage.getTotalElements(),
+                items
+        );
+    }
+
+    private void validatePageRequest(Integer regionId, int page, int size) {
+        if (regionId == null || regionId <= 0) {
+            throw new IllegalArgumentException("유효하지 않은 지역 ID입니다.");
+        }
+
+        if (page < 0 || size <= 0) {
+            throw new IllegalArgumentException("유효하지 않은 페이지 요청입니다.");
+        }
+    }
+
+    private Long toCashAmount(BigDecimal tokenAmount) {
+        return tokenAmount.multiply(BigDecimal.valueOf(1000)).longValue();
+    }
+
+    private String currentPeriod() {
+        return YearMonth.now(KOREA_ZONE).format(PERIOD_FORMATTER);
     }
 }
