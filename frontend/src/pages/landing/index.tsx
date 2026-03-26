@@ -44,6 +44,7 @@ export default function OnboardingPage() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const mouse = useRef({ x: 0, y: 0 });
   const [, setScrolled] = useState(false);
+  const [loginHover, setLoginHover] = useState(false);
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 50);
@@ -139,7 +140,7 @@ export default function OnboardingPage() {
     <div className="min-h-[100dvh]" style={{ background: "var(--background)" }}>
       {/* Header */}
       <header
-        className="sticky top-0 z-30"
+        className="sticky top-0 z-50"
         style={{
           background: "rgba(247, 245, 242, 0.94)",
           borderBottom: "1px solid var(--border)",
@@ -172,8 +173,15 @@ export default function OnboardingPage() {
           <button
             type="button"
             onClick={() => navigate(ROUTES.LOGIN)}
-            className="text-lg font-bold transition hover:opacity-80"
-            style={{ color: "var(--primary)" }}
+            className="text-lg font-bold transition-all duration-150 rounded-xl px-3 py-1.5 active:bg-[rgba(214,147,187,0.28)] active:scale-95"
+            style={{
+              color: "var(--primary)",
+              background: loginHover
+                ? "rgba(214, 147, 187, 0.15)"
+                : "transparent",
+            }}
+            onMouseEnter={() => setLoginHover(true)}
+            onMouseLeave={() => setLoginHover(false)}
           >
             로그인
           </button>
@@ -199,10 +207,7 @@ export default function OnboardingPage() {
         </div>
 
         {/* 텍스트 콘텐츠: 430px 기준 중앙 정렬 */}
-        <div
-          className="relative z-20 mx-auto w-full max-w-[430px] px-8 text-center"
-          style={{ pointerEvents: "none" }}
-        >
+        <div className="relative z-20 mx-auto w-full max-w-[430px] px-8 text-center">
           <h1
             className="mb-8 font-bold leading-[1.15] tracking-tight"
             style={{ fontSize: "42px", color: "var(--foreground)" }}
