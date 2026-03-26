@@ -19,7 +19,7 @@ export default function Chip({ label, active = false, onClick, className }: Chip
           : 'hover:border-[var(--border)] hover:text-[var(--foreground)]',
         className
       )}
-      style={active ? { background: 'linear-gradient(90deg, var(--primary) 0%, var(--primary-strong) 100%)' } : undefined}
+      style={active ? { background: 'linear-gradient(90deg, var(--primary) 0%, var(--primary-strong) 100%)', color: '#ffffff' } : undefined}
     >
       {label}
     </button>

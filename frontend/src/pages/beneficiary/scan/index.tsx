@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CameraOff, AlertCircle } from 'lucide-react';
+import { CameraOff } from 'lucide-react';
 import jsQR from 'jsqr';
 import api from '@/api/axios';
 import PageShell from '@/components/page-shell';
@@ -48,7 +48,10 @@ export default function BeneficiaryScanPage() {
         setPermission('granted');
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
-          videoRef.current.onloadedmetadata = () => scanLoop();
+          videoRef.current.onloadedmetadata = () => {
+              videoRef.current?.play();
+              scanLoop();
+            };
         }
       } catch (err) {
         if ((err as Error).name === 'NotAllowedError') {
@@ -60,7 +63,10 @@ export default function BeneficiaryScanPage() {
             setPermission('granted');
             if (videoRef.current) {
               videoRef.current.srcObject = stream;
-              videoRef.current.onloadedmetadata = () => scanLoop();
+              videoRef.current.onloadedmetadata = () => {
+              videoRef.current?.play();
+              scanLoop();
+            };
             }
           } catch {
             setPermission('denied');
@@ -90,7 +96,10 @@ export default function BeneficiaryScanPage() {
       return;
     }
 
-    if (isScanningRef.current) return;
+    if (isScanningRef.current) {
+      // 스캔 처리 중 — resumeScan()이 루프를 재시작함
+      return;
+    }
 
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
     canvas.width = video.videoWidth;
@@ -100,7 +109,7 @@ export default function BeneficiaryScanPage() {
     const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const code = jsQR(imageData.data, canvas.width, canvas.height);
 
-    if (code) {
+    if (code && code.data) {
       isScanningRef.current = true;
       cancelAnimationFrame(animFrameRef.current);
       handleQrDetected(code.data);
@@ -116,24 +125,24 @@ export default function BeneficiaryScanPage() {
   };
 
   // ---------------------------------------------------------------------------
-  // QR 디코딩 (JWT payload 파싱 — 서명 검증은 서버에서)
+  // QR 디코딩 (JSON 파싱)
   // ---------------------------------------------------------------------------
   const handleQrDetected = (raw: string) => {
     try {
-      const parts = raw.split('.');
-      if (parts.length !== 3) throw new Error('invalid_jwt');
+      const payload: QrPayload = JSON.parse(raw);
 
-      const payload: QrPayload = JSON.parse(
-        atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')),
-      );
-
-      if (!payload.storeUserId || !payload.amount || !payload.exp) {
+      if (
+        !payload.paymentId ||
+        !payload.storeUserId ||
+        !payload.amount ||
+        !payload.expiredAt
+      ) {
         throw new Error('invalid_format');
       }
 
-      // 프론트 만료 1차 검증 (exp는 Unix timestamp 초 단위)
-      if (Date.now() / 1000 > payload.exp) {
-        setScanError('QR 코드가 만료되었습니다. 소상공인에게 QR을 다시 생성해달라고 요청하세요.');
+      // 만료 검증 (expiredAt은 ISO 문자열)
+      if (Date.now() > new Date(payload.expiredAt).getTime()) {
+        setScanError('만료된 QR코드입니다.');
         resumeScan();
         return;
       }
@@ -142,7 +151,7 @@ export default function BeneficiaryScanPage() {
       setScanError('');
       setShowConfirmModal(true);
     } catch {
-      setScanError('유효하지 않은 QR 코드입니다. 다시 스캔해주세요.');
+      setScanError('유효하지 않은 QR코드입니다.');
       resumeScan();
     }
   };
@@ -159,12 +168,12 @@ export default function BeneficiaryScanPage() {
 
     try {
       const res = await api.post(
-        '/payments/pay',
+        '/api/payments/pay',
         {
           storeUserId: scannedPayload.storeUserId,
           amount: scannedPayload.amount,
-          period: getCurrentPeriod(),
           pinCode,
+          paymentId: scannedPayload.paymentId,
         },
         { headers: { 'Idempotency-Key': idempotencyKey } },
       );
@@ -187,8 +196,8 @@ export default function BeneficiaryScanPage() {
         setShowConfirmModal(false);
         setScanError(
           code === 'ALREADY_USED'
-            ? '이미 사용된 QR입니다. 소상공인에게 QR을 다시 생성해달라고 요청하세요.'
-            : 'QR이 만료되었습니다. 소상공인에게 QR을 다시 생성해달라고 요청하세요.',
+            ? '이미 처리된 QR코드입니다.'
+            : '만료된 QR코드입니다.',
         );
         resumeScan();
       } else if (code === 'INSUFFICIENT_BALANCE') {
@@ -282,23 +291,9 @@ export default function BeneficiaryScanPage() {
               className="text-center"
               style={{ fontSize: 'var(--font-body)', color: 'var(--muted-foreground)' }}
             >
-              소상공인이 제시한 QR 코드를 화면에 맞춰주세요
+              QR 코드를 화면에 맞춰주세요
             </p>
 
-            {scanError && (
-              <div
-                className="flex w-full items-start gap-2 rounded-xl p-3"
-                style={{ background: 'var(--danger-bg)' }}
-              >
-                <AlertCircle
-                  size={16}
-                  style={{ color: 'var(--danger)', flexShrink: 0, marginTop: 2 }}
-                />
-                <p style={{ fontSize: 'var(--font-caption)', color: 'var(--danger)' }}>
-                  {scanError}
-                </p>
-              </div>
-            )}
           </div>
         )}
       </div>
@@ -332,11 +327,11 @@ export default function BeneficiaryScanPage() {
                 { label: '가맹점', value: scannedPayload.storeName },
                 {
                   label: '결제 금액',
-                  value: `${(scannedPayload.amount / 1000).toFixed(3)} RFL`,
+                  value: `${(scannedPayload.amount).toFixed(3)} RFL`,
                 },
                 {
                   label: '원화 환산',
-                  value: `≈ ${scannedPayload.amount.toLocaleString()}원`,
+                  value: `≈ ${(scannedPayload.amount * 1000).toLocaleString()}원`,
                 },
               ].map((row) => (
                 <div key={row.label} className="flex items-center justify-between">
@@ -449,6 +444,36 @@ export default function BeneficiaryScanPage() {
                 {isSubmitting ? '처리 중...' : '결제'}
               </Button>
             </div>
+          </div>
+        </div>
+      )}
+      {/* 에러 모달 */}
+      {scanError && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4">
+          <div
+            className="flex w-full max-w-sm flex-col gap-4 p-6"
+            style={{ background: 'var(--card)', borderRadius: 'var(--radius-xl)' }}
+          >
+            <p
+              style={{
+                fontSize: 'var(--font-h3)',
+                fontWeight: 'var(--weight-bold)',
+                color: 'var(--danger)',
+              }}
+            >
+              오류
+            </p>
+            <p style={{ fontSize: 'var(--font-body)', color: 'var(--foreground)' }}>
+              {scanError}
+            </p>
+            <Button
+              variant="primary"
+              size="md"
+              fullWidth
+              onClick={() => setScanError('')}
+            >
+              확인
+            </Button>
           </div>
         </div>
       )}

@@ -1,12 +1,12 @@
-import { useNavigate } from 'react-router-dom';
-import OnboardingContent from '@/components/onboarding-content';
-import PageShell from '@/components/page-shell';
-import Header from '@/components/header';
-import Card from '@/components/card';
-import Button from '@/components/button/button';
-import BottomNav from '@/components/bottom-nav';
-import { MOCK_MERCHANT_STATS } from '@/constants/mockData';
-import { useWalletBalance } from '@/hooks/useWalletBalance';
+import { useNavigate } from "react-router-dom";
+import OnboardingContent from "@/components/onboarding-content";
+import PageShell from "@/components/page-shell";
+import Header from "@/components/header";
+import Card from "@/components/card";
+import Button from "@/components/button/button";
+import BottomNav from "@/components/bottom-nav";
+import { MOCK_MERCHANT_STATS } from "@/constants/mockData";
+import { useWalletBalance } from "@/hooks/useWalletBalance";
 
 // ---------------------------------------------------------------------------
 // MerchantHomePage
@@ -25,11 +25,23 @@ export default function MerchantHomePage() {
     return (
       <PageShell>
         <Header title="대시보드" />
-        <div className="flex flex-col items-center justify-center gap-4" style={{ padding: '80px 16px' }}>
-          <p style={{ fontSize: 'var(--font-body)', color: 'var(--muted-foreground)' }}>
+        <div
+          className="flex flex-col items-center justify-center gap-4"
+          style={{ padding: "80px 16px" }}
+        >
+          <p
+            style={{
+              fontSize: "var(--font-body)",
+              color: "var(--muted-foreground)",
+            }}
+          >
             데이터를 불러오지 못했습니다.
           </p>
-          <Button variant="secondary" size="md" onClick={() => window.location.reload()}>
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={() => window.location.reload()}
+          >
             다시 시도
           </Button>
         </div>
@@ -60,66 +72,97 @@ export default function MerchantHomePage() {
     <PageShell>
       <Header title="대시보드" />
 
-      <div className="page-content flex flex-col gap-6" style={{ paddingBottom: 96 }}>
+      <div
+        className="page-content flex flex-col gap-6"
+        style={{ paddingBottom: 96 }}
+      >
         {/* ---------------------------------------------------------------- */}
         {/* 통합 잔액 카드                                                    */}
         {/* ---------------------------------------------------------------- */}
         <Card className="bg-primary-gradient shadow-primary">
           {/* 토큰 잔액 */}
           <p
-            style={{ fontSize: 'var(--font-caption)', color: 'rgba(255, 255, 255, 0.7)', marginBottom: 6 }}
+            style={{
+              fontSize: "var(--font-caption)",
+              color: "rgba(255, 255, 255, 0.7)",
+              marginBottom: 6,
+            }}
           >
             토큰 잔액
           </p>
           <p
+            className="text-right"
             style={{
-              fontSize: 'var(--font-amount-large)',
-              fontWeight: 'var(--weight-bold)',
-              color: 'var(--foreground)',
-              letterSpacing: '-0.02em',
+              fontSize: "var(--font-amount-large)",
+              fontWeight: "var(--weight-bold)",
+              color: "var(--foreground)",
+              letterSpacing: "-0.02em",
             }}
           >
-            {walletData ? walletData.balanceRFL.toFixed(3) : '-'}{' '}
-            <span style={{ fontSize: 'var(--font-h2)', fontWeight: 'var(--weight-semibold)' }}>
+            {walletData ? walletData.balanceRFL.toFixed(3) : "-"}{" "}
+            <span
+              style={{
+                fontSize: "var(--font-h2)",
+                fontWeight: "var(--weight-semibold)",
+              }}
+            >
               RFL
             </span>
           </p>
           <p
-            style={{ fontSize: 'var(--font-caption)', color: 'rgba(255, 255, 255, 0.6)', marginTop: 4 }}
+            className="text-right"
+            style={{
+              fontSize: "var(--font-caption)",
+              color: "rgba(255, 255, 255, 0.6)",
+              marginTop: 4,
+            }}
           >
-            ≈ {walletData ? walletData.balanceKRW.toLocaleString() : '-'}원
+            ≈ {walletData ? walletData.balanceKRW.toLocaleString() : "-"}원
           </p>
 
           {/* 구분선 */}
           <div
-            style={{ borderTop: '1px solid rgba(255, 255, 255, 0.2)', margin: '12px 0' }}
+            style={{
+              borderTop: "1px solid rgba(255, 255, 255, 0.2)",
+              margin: "12px 0",
+            }}
           />
 
           {/* 오늘 수취 / 이번달 수취 2열 */}
           <div className="grid grid-cols-2 gap-2">
             <div className="flex flex-col items-center gap-1">
-              <p style={{ fontSize: 'var(--font-caption)', color: 'rgba(255, 255, 255, 0.7)' }}>
+              <p
+                style={{
+                  fontSize: "var(--font-caption)",
+                  color: "rgba(255, 255, 255, 0.7)",
+                }}
+              >
                 오늘 수취
               </p>
               <p
                 style={{
-                  fontSize: 'var(--font-body)',
-                  fontWeight: 'var(--weight-semibold)',
-                  color: 'var(--foreground)',
+                  fontSize: "var(--font-body)",
+                  fontWeight: "var(--weight-semibold)",
+                  color: "var(--foreground)",
                 }}
               >
                 {stats.todayRFL.toFixed(3)} RFL
               </p>
             </div>
             <div className="flex flex-col items-center gap-1">
-              <p style={{ fontSize: 'var(--font-caption)', color: 'rgba(255, 255, 255, 0.7)' }}>
+              <p
+                style={{
+                  fontSize: "var(--font-caption)",
+                  color: "rgba(255, 255, 255, 0.7)",
+                }}
+              >
                 이번달 수취
               </p>
               <p
                 style={{
-                  fontSize: 'var(--font-body)',
-                  fontWeight: 'var(--weight-semibold)',
-                  color: 'var(--foreground)',
+                  fontSize: "var(--font-body)",
+                  fontWeight: "var(--weight-semibold)",
+                  color: "var(--foreground)",
                 }}
               >
                 {stats.monthRFL.toFixed(3)} RFL
@@ -135,7 +178,7 @@ export default function MerchantHomePage() {
           variant="primary"
           size="lg"
           fullWidth
-          onClick={() => navigate('/store/qr')}
+          onClick={() => navigate("/store/qr")}
         >
           결제 QR 생성
         </Button>
@@ -147,7 +190,7 @@ export default function MerchantHomePage() {
           variant="secondary"
           size="md"
           fullWidth
-          onClick={() => navigate('/store/exchange-history')}
+          onClick={() => navigate("/store/exchange-history")}
         >
           정산 내역 조회
         </Button>
@@ -156,7 +199,7 @@ export default function MerchantHomePage() {
           variant="secondary"
           size="md"
           fullWidth
-          onClick={() => navigate('/store/payment-history')}
+          onClick={() => navigate("/store/payment-history")}
         >
           결제 내역 조회
         </Button>

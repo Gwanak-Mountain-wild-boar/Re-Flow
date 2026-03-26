@@ -4,10 +4,12 @@ import PageShell from '@/components/page-shell';
 import Header from '@/components/header';
 import { logout } from '@/api/auth';
 import { useAuthStore } from '@/stores/auth-store';
+import BottomNav from '@/components/bottom-nav';
 
 export default function SettingsPage() {
   const navigate = useNavigate();
   const clearAuth = useAuthStore((state) => state.clearAuth);
+  const role = useAuthStore((state) => state.role);
 
   const handleLogout = async () => {
     try {
@@ -41,6 +43,9 @@ export default function SettingsPage() {
           </span>
         </button>
       </div>
+      {role === 'DONOR' || role === 'BENEFICIARY' || role === 'STORE' ? (
+        <BottomNav role={role as any} />
+      ) : null}
     </PageShell>
   );
 }

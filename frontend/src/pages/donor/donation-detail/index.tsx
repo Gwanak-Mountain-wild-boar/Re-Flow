@@ -5,10 +5,10 @@ import PageShell from '@/components/page-shell';
 import Header from '@/components/header';
 import Card from '@/components/card';
 import { getDonationDetail } from '@/api/donation';
+import { getRegionPayments } from '@/api/region';
 import { verifyTransaction } from '@/api/blockchain';
-import { MOCK_REGION_SUMMARY, MOCK_TOKEN_FLOW } from '@/constants/mockData';
 import type { VerifyTransactionResponse } from '@/types/blockchain';
-import type { TokenFlowItem, RegionSummary } from '@/types/donor';
+import type { TokenFlowItem } from '@/types/donor';
 
 // ---------------------------------------------------------------------------
 // 상태 매핑
@@ -34,7 +34,9 @@ function formatPeriod(value: string) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
-// TODO: API 연동 후 GET /region/sidos/{sido}/sigungus 로 교체
+
+
+  // TODO: API 연동 후 GET /region/sidos/{sido}/sigungus 로 교체
 function getRegionName(regionCode: number): string {
   const map: Record<number, string> = {
     11680: '서울특별시 강남구',
@@ -51,7 +53,15 @@ function ResultRow({ label, value }: { label: string; value?: string }) {
   return (
     <div className="grid grid-cols-[80px_1fr] gap-2">
       <span style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>{label}</span>
-      <span style={{ fontSize: 'var(--font-caption)', color: 'var(--foreground)' }} className="break-all">
+      <span
+        style={{
+          fontSize: 'var(--font-caption)',
+          color: 'var(--foreground)',
+          overflowWrap: 'anywhere',
+          wordBreak: 'break-all',
+        }}
+        className="break-all"
+      >
         {value || '-'}
       </span>
     </div>
@@ -103,18 +113,26 @@ function TokenFlowCard({ item }: { item: TokenFlowItem }) {
               color: 'var(--foreground)',
             }}
           >
-            {item.storeName}
+            <span style={{ overflowWrap: 'anywhere', wordBreak: 'break-all' }}>{item.storeName}</span>
           </p>
           <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>
             {item.category}
           </p>
           <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>{item.date}</p>
+          <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>
+            {item.period ? `기간: ${item.period}` : ''}
+          </p>
         </div>
-        <p
-          style={{ fontSize: 'var(--font-h3)', fontWeight: 'var(--weight-bold)', color: 'var(--danger)' }}
-        >
-          -{item.amount.toLocaleString()}원
-        </p>
+        <div className="flex flex-col items-end">
+          <p
+            style={{ fontSize: 'var(--font-h3)', fontWeight: 'var(--weight-bold)', color: 'var(--danger)' }}
+          >
+            {item.amount.toLocaleString()}원
+          </p>
+          <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>
+            {item.tokenAmount !== undefined ? `${item.tokenAmount} 토큰` : ''}
+          </p>
+        </div>
       </div>
 
       {/* 검증하기 버튼 */}
@@ -123,7 +141,7 @@ function TokenFlowCard({ item }: { item: TokenFlowItem }) {
           type="button"
           className="flex w-full items-center justify-between"
           onClick={handleVerify}
-          disabled={isVerifying}
+          disabled={isVerifying || !item.txHash}
         >
           <span
             style={{
@@ -132,7 +150,7 @@ function TokenFlowCard({ item }: { item: TokenFlowItem }) {
               color: isVerifying ? 'var(--muted-foreground)' : 'var(--primary)',
             }}
           >
-            {isVerifying ? '검증 중...' : isExpanded ? '검증 결과 접기' : '검증하기'}
+            {isVerifying ? '검증 중...' : isExpanded ? '검증 결과 접기' : item.txHash ? '검증하기' : 'TX 없음'}
           </span>
           <span style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>
             {isExpanded ? '▲' : '▼'}
@@ -164,12 +182,30 @@ function TokenFlowCard({ item }: { item: TokenFlowItem }) {
                 <ResultRow label="To" value={verifyResult.to} />
                 <ResultRow
                   label="금액"
-                  value={verifyResult.amount !== undefined ? String(verifyResult.amount) : undefined}
+                  value={
+                    verifyResult.amount !== undefined
+                      ? String(verifyResult.amount)
+                      : item.amount !== undefined
+                      ? `${item.amount}`
+                      : undefined
+                  }
                 />
-                <ResultRow label="시간" value={verifyResult.timestamp} />
+                <ResultRow label="시간" value={verifyResult.timestamp ?? item.date} />
                 <ResultRow label="TX Hash" value={verifyResult.txHash} />
               </>
             ) : null}
+            {/* Show payment metadata even if verifyResult not yet present */}
+            {!verifyResult && !verifyError && (
+              <>
+                <ResultRow label="트랜잭션 ID" value={item.transactionId ? String(item.transactionId) : '-'} />
+                <ResultRow label="수혜자 ID" value={item.beneficiaryId ? String(item.beneficiaryId) : '-'} />
+                <ResultRow label="기간" value={item.period ?? '-'} />
+                <ResultRow
+                  label="On-chain TX"
+                  value={item.txHash ? item.txHash : '-'}
+                />
+              </>
+            )}
           </div>
         )}
       </div>
@@ -197,9 +233,40 @@ export function DonationDetailPage({ id }: DonationDetailPageProps) {
     enabled: Number.isFinite(donationId) && donationId > 0,
   });
 
-  // TODO: API 연동 후 실제 데이터로 교체
-  const regionSummary: RegionSummary = MOCK_REGION_SUMMARY;
-  const tokenFlow: TokenFlowItem[] = MOCK_TOKEN_FLOW;
+  // 실제 API로 결제 내역을 불러옵니다.
+  const donationPeriod = data?.createdAt ? formatPeriod(data.createdAt).replace('-', '') : ''; // YYYYMM
+
+  const { data: paymentsPage } = useQuery({
+    queryKey: ['regionPayments', data?.regionCode, donationPeriod],
+    queryFn: () => getRegionPayments(data!.regionCode, donationPeriod, 0, 20),
+    enabled: !!data && !!data.regionCode,
+  });
+
+  
+
+  const extractPaymentsItems = (page: any) => {
+    if (!page) return [];
+    if (Array.isArray(page.items)) return page.items;
+    if (page.data && Array.isArray(page.data.items)) return page.data.items;
+    return [];
+  };
+
+  const paymentsItems = extractPaymentsItems(paymentsPage);
+
+  const tokenFlow: TokenFlowItem[] = (paymentsItems ?? []).map((p: any) => ({
+    storeName: p.storeName,
+    category: '',
+    date: new Date(p.createdAt).toLocaleString(),
+    amount: p.cashAmount,
+    tokenAmount: p.tokenAmount,
+    txHash: p.onchainTxHash ?? '',
+    transactionId: p.transactionId,
+    beneficiaryId: p.beneficiaryId,
+    period: p.period,
+    regionId: p.regionId,
+  }));
+
+  
 
   if (!Number.isFinite(donationId) || donationId <= 0) {
     return (
@@ -246,8 +313,11 @@ export function DonationDetailPage({ id }: DonationDetailPageProps) {
   const statusLabel = STATUS_LABEL[data.status] ?? data.status;
   const statusClass = STATUS_TAG_CLASS[data.status] ?? 'tag';
   const regionName = data.regionName ?? getRegionName(data.regionCode);
-  const amountRFL = (data.tokenAmount / 1000).toFixed(3);
+  const amountRFL = Number.isFinite(data.tokenAmount)
+    ? data.tokenAmount.toLocaleString()
+    : String(data.tokenAmount ?? '-');
   const period = formatPeriod(data.createdAt);
+  
 
   return (
     <PageShell>
@@ -302,78 +372,40 @@ export function DonationDetailPage({ id }: DonationDetailPageProps) {
         {/* 토큰 흐름 섹션                                                   */}
         {/* ---------------------------------------------------------------- */}
         <div className="flex flex-col gap-3">
-          <p
-            style={{
-              fontSize: 'var(--font-h3)',
-              fontWeight: 'var(--weight-semibold)',
-              color: 'var(--foreground)',
-            }}
-          >
-            {regionName} 토큰 흐름
-          </p>
 
-          {/* 지역 지갑 요약 카드 */}
-          <Card>
-            <p
-              style={{
-                fontSize: 'var(--font-body)',
-                fontWeight: 'var(--weight-semibold)',
-                color: 'var(--foreground)',
-                marginBottom: 12,
-              }}
-            >
-              지역 지갑 요약
-            </p>
-            <div className="grid grid-cols-3 gap-2">
-              {[
-                {
-                  label: '누적 기부금',
-                  value: `${(regionSummary.totalDonation / 100_000_000).toFixed(0)}억`,
-                },
-                { label: '참여 가맹점', value: `${regionSummary.storeCount.toLocaleString()}곳` },
-                {
-                  label: '수혜자 수',
-                  value: `${regionSummary.beneficiaryCount.toLocaleString()}명`,
-                },
-              ].map((item) => (
-                <div key={item.label} className="flex flex-col gap-1">
-                  <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>
-                    {item.label}
-                  </p>
-                  <p
-                    style={{
-                      fontSize: 'var(--font-body)',
-                      fontWeight: 'var(--weight-bold)',
-                      color: 'var(--foreground)',
-                    }}
-                  >
-                    {item.value}
-                  </p>
-                </div>
+          {/* 지역 지갑 요약 카드 제거 - 화면에서 숨김, 결제 내역만 표시합니다. */}
+
+          {paymentsItems && paymentsItems.length > 0 ? (
+            <>
+              {/* 결제 내역 헤더 */}
+              <div className="flex items-center justify-between">
+                <p
+                  style={{
+                    fontSize: 'var(--font-body)',
+                    fontWeight: 'var(--weight-semibold)',
+                    color: 'var(--foreground)',
+                  }}
+                >
+                  결제 내역
+                </p>
+                <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>
+                  사용 지역 수혜자가 가맹점에서 결제한 내역입니다.
+                </p>
+              </div>
+
+              {/* 결제 내역 카드 리스트 */}
+              {tokenFlow.map((item) => (
+                <TokenFlowCard key={item.txHash || String(item.transactionId)} item={item} />
               ))}
-            </div>
-          </Card>
-
-          {/* 결제 내역 헤더 */}
-          <div className="flex items-center justify-between">
+            </>
+          ) : (
             <p
-              style={{
-                fontSize: 'var(--font-body)',
-                fontWeight: 'var(--weight-semibold)',
-                color: 'var(--foreground)',
-              }}
+              className="py-10 text-center"
+              style={{ fontSize: 'var(--font-body)', color: 'var(--muted-foreground)' }}
             >
-              결제 내역
+              아직 수혜자의 결제 내역이 없습니다.
             </p>
-            <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>
-              사용 지역 수혜자가 가맹점에서 결제한 내역입니다.
-            </p>
-          </div>
-
-          {/* 결제 내역 카드 리스트 */}
-          {tokenFlow.map((item) => (
-            <TokenFlowCard key={item.txHash} item={item} />
-          ))}
+          )}
         </div>
       </div>
     </PageShell>
