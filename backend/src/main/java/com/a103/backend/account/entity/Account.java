@@ -22,6 +22,8 @@ import java.time.LocalDateTime;
 @Builder
 public class Account {
     @Id
+    @SequenceGenerator(name = "accounts_seq", sequenceName = "accounts_account_id_seq", allocationSize = 1)
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "account_id")
     private Integer accountId;
 
