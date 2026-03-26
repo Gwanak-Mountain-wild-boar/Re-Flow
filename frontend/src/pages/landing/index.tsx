@@ -18,19 +18,19 @@ function StatCard({
   return (
     <div className="card-base flex flex-col items-center p-5">
       <p
-        className="mb-2 text-sm font-bold uppercase tracking-tighter"
+        className="mb-2 text-xs font-bold uppercase tracking-tighter"
         style={{ color: "var(--muted-foreground)" }}
       >
         {label}
       </p>
       <p
-        className="mb-1 text-2xl font-black"
+        className="mb-1 text-lg font-black"
         style={{ color: "var(--foreground)" }}
       >
         {value}
       </p>
       <p
-        className="text-sm font-bold"
+        className="text-xs font-bold"
         style={{ color: isUp ? "var(--primary)" : "var(--muted-foreground)" }}
       >
         {isUp ? "↑" : "↓"} {change}
@@ -44,14 +44,14 @@ export default function OnboardingPage() {
   const isInitialized = useRef(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const mouse = useRef({ x: 0, y: 0 });
-  const [, setScrolled] = useState(false);
+  const heroRef = useRef<HTMLElement>(null);
+  const canvasWrapRef = useRef<HTMLDivElement>(null);
   const [loginHover, setLoginHover] = useState(false);
 
   useEffect(() => {
     if (isInitialized.current) return;
     isInitialized.current = true;
 
-    const handleScroll = () => setScrolled(window.scrollY > 50);
     const handleMouseMove = (e: MouseEvent) => {
       mouse.current.x = (e.clientX / window.innerWidth) * 2 - 1;
       mouse.current.y = -(e.clientY / window.innerHeight) * 2 + 1;
@@ -122,7 +122,6 @@ export default function OnboardingPage() {
       animate();
     };
 
-    // 이미 로드된 경우 재사용, 아닌 경우에만 script 추가
     if ((window as any).THREE) {
       initThree((window as any).THREE);
     } else {
@@ -142,12 +141,10 @@ export default function OnboardingPage() {
       }
     }
 
-    window.addEventListener("scroll", handleScroll);
     window.addEventListener("mousemove", handleMouseMove);
 
     return () => {
       isInitialized.current = false;
-      window.removeEventListener("scroll", handleScroll);
       window.removeEventListener("mousemove", handleMouseMove);
       cancelAnimationFrame(animationFrameId);
       if (renderer) {
@@ -155,6 +152,26 @@ export default function OnboardingPage() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!heroRef.current || !canvasWrapRef.current) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (canvasWrapRef.current) {
+          canvasWrapRef.current.style.opacity = entry.isIntersecting
+            ? "1"
+            : "0";
+        }
+      },
+      { threshold: 0.05 },
+    );
+
+    observer.observe(heroRef.current);
+
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <div className="min-h-[100dvh]" style={{ background: "var(--background)" }}>
       {/* Header */}
@@ -169,7 +186,7 @@ export default function OnboardingPage() {
       >
         <div className="mx-auto flex max-w-[430px] items-center justify-between px-5 py-4">
           <div
-            className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl"
+            className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl pointer-events-none"
             style={{
               background:
                 "radial-gradient(circle at 30% 30%, rgba(255,255,255,0.95) 0%, rgba(232,211,228,0.9) 58%, rgba(214,147,187,0.58) 100%)",
@@ -207,10 +224,16 @@ export default function OnboardingPage() {
         </div>
       </header>
 
-      {/* Hero — main 바깥, 뷰포트 풀스크린 */}
-      <section className="relative flex h-screen w-full items-center justify-center overflow-hidden">
-        {/* 캔버스: Hero 섹션 크기 기준으로 렌더링 */}
-        <div className="absolute inset-0 z-0">
+      {/* Hero */}
+      <section
+        ref={heroRef}
+        className="relative flex h-screen w-full items-center justify-center overflow-hidden"
+      >
+        <div
+          ref={canvasWrapRef}
+          className="fixed inset-0 z-0"
+          style={{ transition: "opacity 0.6s ease" }}
+        >
           <div
             className="absolute inset-0 z-10"
             style={{
@@ -230,35 +253,37 @@ export default function OnboardingPage() {
           <div className="hero-text-box mb-8">
             <h1
               className="font-bold leading-[1.15] tracking-tight"
-              style={{ fontSize: "42px", color: "var(--foreground)" }}
+              style={{ fontSize: "42px" }}
             >
-              <span style={{color: "#ff758e"}}>Re:Flow</span>
-              <span>와 함께</span>
-              <br />
-              <span style={{color: "#fb9a88"}}>기부</span>
-              <span>가</span>
-              <span className="keep-one-line">
-                <span style={{color: "#f8bf82"}}>동네 상권</span>
-                으로
-              </span>
-              <br />
-              이어집니다
+              <span className="text-gradient">Re:Flow</span>
             </h1>
           </div>
 
           <div
             className="mx-auto mb-12 max-w-[320px] rounded-3xl p-6"
             style={{
-              background: "rgba(255, 255, 255, 0.65)",
-              border: "1px solid rgba(214, 147, 187, 0.35)",
+              background: "rgba(255, 255, 255, 0.88)",
+              border: "1px solid rgba(214, 147, 187, 0.45)",
               backdropFilter: "blur(24px)",
               WebkitBackdropFilter: "blur(24px)",
-              boxShadow: "0 4px 20px rgba(171, 164, 188, 0.18)",
+              boxShadow: "0 4px 20px rgba(171, 164, 188, 0.22)",
             }}
           >
             <p
+              className="font-bold leading-[1.3] tracking-tight"
+              style={{
+                fontSize: "22px",
+                color: "var(--foreground)",
+                marginBottom: "12px",
+              }}
+            >
+              기부가 동네 상권으로
+              <br />
+              이어집니다
+            </p>
+            <p
               className="text-[14px] font-medium leading-relaxed"
-              style={{ color: "var(--foreground)" }}
+              style={{ color: "var(--muted-foreground)" }}
             >
               기부 → 토큰 발행 → 가맹점 사용
               <br />
