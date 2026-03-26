@@ -174,12 +174,11 @@ public class AuthService {
         }
 
         Account account = accountRepository.save(Account.builder()
-                .accountId(accountRepository.getNextAccountId())
-                .accountType(Account.AccountType.USER)
-                .status(Account.AccountStatus.ACTIVATED)
-                .encryptedWalletKey(wallet[1])
-                .walletAddress(wallet[0])
-                .build());
+            .accountType(Account.AccountType.USER)
+            .status(Account.AccountStatus.ACTIVATED)
+            .encryptedWalletKey(wallet[1])
+            .walletAddress(wallet[0])
+            .build());
 
         User user = userRepository.save(User.builder()
                 .account(account)
