@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
-import axios from 'axios';
-import { MapPinned, Search } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-import { getRegionCodeByAddress } from '@/api/region';
-import { signupStore } from '@/api/auth';
-import Button from '@/components/button/button';
-import Header from '@/components/header';
-import { ROUTES } from '@/constants/routes';
+import { useEffect, useState } from "react";
+import axios from "axios";
+import { MapPinned, Search } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { getRegionCodeByAddress } from "@/api/region";
+import { signupStore } from "@/api/auth";
+import Button from "@/components/button/button";
+import Header from "@/components/header";
+import { ROUTES } from "@/constants/routes";
 import {
   SignupFileField,
   SignupFormCard,
@@ -15,18 +15,19 @@ import {
   SignupSectionTitle,
   SignupSelectField,
   SignupTextField,
-} from '@/pages/signup/components';
+} from "@/pages/signup/components";
 
 const STORE_CATEGORY_OPTIONS = [
-  { label: '음식점', value: 'restaurant' },
-  { label: '카페', value: 'cafe' },
-  { label: '마트', value: 'mart' },
-  { label: '편의점', value: 'convenience' },
-  { label: '기타', value: 'etc' },
+  { label: "음식점", value: "restaurant" },
+  { label: "카페", value: "cafe" },
+  { label: "마트", value: "mart" },
+  { label: "편의점", value: "convenience" },
+  { label: "기타", value: "etc" },
 ];
 
-const DAUM_POSTCODE_SCRIPT_ID = 'daum-postcode-script';
-const DAUM_POSTCODE_SCRIPT_SRC = '//t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+const DAUM_POSTCODE_SCRIPT_ID = "daum-postcode-script";
+const DAUM_POSTCODE_SCRIPT_SRC =
+  "//t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js";
 
 interface SignupErrorResponse {
   isSuccess?: boolean;
@@ -39,10 +40,10 @@ declare global {
       Postcode: new (options: {
         oncomplete: (data: {
           address: string;
-          addressType: 'R' | 'J';
+          addressType: "R" | "J";
           bname: string;
           buildingName: string;
-          apartment: 'Y' | 'N';
+          apartment: "Y" | "N";
           zonecode: string;
         }) => void;
       }) => {
@@ -54,18 +55,18 @@ declare global {
 
 const getSignupErrorMessage = (error: unknown) => {
   if (!axios.isAxiosError<SignupErrorResponse>(error)) {
-    return '회원가입 중 오류가 발생했습니다.';
+    return "회원가입 중 오류가 발생했습니다.";
   }
 
   if (error.response?.data.message) {
     return error.response.data.message;
   }
 
-  if (error.code === 'ERR_NETWORK') {
-    return '서버에 연결할 수 없습니다. 백엔드 실행 상태와 CORS 설정을 확인해주세요.';
+  if (error.code === "ERR_NETWORK") {
+    return "서버에 연결할 수 없습니다. 백엔드 실행 상태와 CORS 설정을 확인해주세요.";
   }
 
-  return '회원가입 중 오류가 발생했습니다.';
+  return "회원가입 중 오류가 발생했습니다.";
 };
 
 function loadDaumPostcodeScript() {
@@ -75,47 +76,61 @@ function loadDaumPostcodeScript() {
       return;
     }
 
-    const existingScript = document.getElementById(DAUM_POSTCODE_SCRIPT_ID) as HTMLScriptElement | null;
+    const existingScript = document.getElementById(
+      DAUM_POSTCODE_SCRIPT_ID,
+    ) as HTMLScriptElement | null;
 
     if (existingScript) {
-      existingScript.addEventListener('load', () => resolve(), { once: true });
-      existingScript.addEventListener('error', () => reject(new Error('failed to load daum postcode script')), {
-        once: true,
-      });
+      existingScript.addEventListener("load", () => resolve(), { once: true });
+      existingScript.addEventListener(
+        "error",
+        () => reject(new Error("failed to load daum postcode script")),
+        {
+          once: true,
+        },
+      );
       return;
     }
 
-    const script = document.createElement('script');
+    const script = document.createElement("script");
     script.id = DAUM_POSTCODE_SCRIPT_ID;
     script.src = DAUM_POSTCODE_SCRIPT_SRC;
     script.async = true;
     script.onload = () => resolve();
-    script.onerror = () => reject(new Error('failed to load daum postcode script'));
+    script.onerror = () =>
+      reject(new Error("failed to load daum postcode script"));
 
     document.head.appendChild(script);
   });
 }
 
-function buildRoadAddress(address: string, bname: string, buildingName: string, apartment: 'Y' | 'N') {
-  const extras = [bname, apartment === 'Y' ? buildingName : ''].filter(Boolean).join(', ');
+function buildRoadAddress(
+  address: string,
+  bname: string,
+  buildingName: string,
+  apartment: "Y" | "N",
+) {
+  const extras = [bname, apartment === "Y" ? buildingName : ""]
+    .filter(Boolean)
+    .join(", ");
   return extras ? `${address} (${extras})` : address;
 }
 
 export default function SignupStorePage() {
   const navigate = useNavigate();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
-  const [category, setCategory] = useState('');
-  const [address, setAddress] = useState('');
-  const [zipcode, setZipcode] = useState('');
-  const [account, setAccount] = useState('');
-  const [pin, setPin] = useState('');
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [category, setCategory] = useState("");
+  const [address, setAddress] = useState("");
+  const [zipcode, setZipcode] = useState("");
+  const [account, setAccount] = useState("");
+  const [pin, setPin] = useState("");
   const [documentFile, setDocumentFile] = useState<File | undefined>();
-  const [documentName, setDocumentName] = useState('');
+  const [documentName, setDocumentName] = useState("");
   const [isAddressSearchReady, setIsAddressSearchReady] = useState(false);
-  const [addressSearchError, setAddressSearchError] = useState('');
-  const [errorMessage, setErrorMessage] = useState('');
+  const [addressSearchError, setAddressSearchError] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -129,7 +144,9 @@ export default function SignupStorePage() {
       })
       .catch(() => {
         if (mounted) {
-          setAddressSearchError('주소 검색 스크립트를 불러오지 못했습니다. 직접 입력하거나 새로고침 후 다시 시도해주세요.');
+          setAddressSearchError(
+            "주소 검색 스크립트를 불러오지 못했습니다. 직접 입력하거나 새로고침 후 다시 시도해주세요.",
+          );
         }
       });
 
@@ -139,20 +156,25 @@ export default function SignupStorePage() {
   }, []);
 
   const handleAddressSearch = async () => {
-    setAddressSearchError('');
+    setAddressSearchError("");
 
     try {
       await loadDaumPostcodeScript();
 
       if (!window.daum?.Postcode) {
-        throw new Error('postcode service unavailable');
+        throw new Error("postcode service unavailable");
       }
 
       new window.daum.Postcode({
         oncomplete: (data) => {
           const selectedAddress =
-            data.addressType === 'R'
-              ? buildRoadAddress(data.address, data.bname, data.buildingName, data.apartment)
+            data.addressType === "R"
+              ? buildRoadAddress(
+                  data.address,
+                  data.bname,
+                  data.buildingName,
+                  data.apartment,
+                )
               : data.address;
 
           setAddress(selectedAddress);
@@ -160,7 +182,9 @@ export default function SignupStorePage() {
         },
       }).open();
     } catch {
-      setAddressSearchError('주소 검색을 열지 못했습니다. 잠시 후 다시 시도해주세요.');
+      setAddressSearchError(
+        "주소 검색을 열지 못했습니다. 잠시 후 다시 시도해주세요.",
+      );
     }
   };
 
@@ -173,31 +197,39 @@ export default function SignupStorePage() {
     const trimmedAccount = account.trim();
     const trimmedPin = pin.trim();
 
-    if (!trimmedEmail || !password || !trimmedName || !category || !trimmedAddress || !trimmedAccount || !trimmedPin) {
-      setErrorMessage('필수 항목을 모두 입력해주세요.');
+    if (
+      !trimmedEmail ||
+      !password ||
+      !trimmedName ||
+      !category ||
+      !trimmedAddress ||
+      !trimmedAccount ||
+      !trimmedPin
+    ) {
+      setErrorMessage("필수 항목을 모두 입력해주세요.");
       return;
     }
 
     if (!documentFile) {
-      setErrorMessage('증빙 서류 파일을 첨부해주세요.');
+      setErrorMessage("증빙 서류 파일을 첨부해주세요.");
       return;
     }
 
     try {
       setIsSubmitting(true);
-      setErrorMessage('');
+      setErrorMessage("");
 
       const regionCodeResponse = await getRegionCodeByAddress(trimmedAddress);
 
       const formData = new FormData();
-      formData.append('email', trimmedEmail);
-      formData.append('password', password);
-      formData.append('name', trimmedName);
-      formData.append('category', category);
-      formData.append('regionCode', String(regionCodeResponse.regionCode));
-      formData.append('account', trimmedAccount);
-      formData.append('pin', trimmedPin);
-      formData.append('document', documentFile);
+      formData.append("email", trimmedEmail);
+      formData.append("password", password);
+      formData.append("name", trimmedName);
+      formData.append("category", category);
+      formData.append("regionCode", String(regionCodeResponse.regionCode));
+      formData.append("account", trimmedAccount);
+      formData.append("pin", trimmedPin);
+      formData.append("document", documentFile);
 
       await signupStore(formData);
       navigate(ROUTES.LOGIN, { replace: true });
@@ -250,21 +282,28 @@ export default function SignupStorePage() {
               />
 
               <div className="space-y-2.5">
-                <label style={{ fontSize: 'var(--font-body)', fontWeight: 'var(--weight-semibold)', color: '#ffffff' }}>
+                <label
+                  style={{
+                    fontSize: "var(--font-body)",
+                    fontWeight: "var(--weight-semibold)",
+                    color: "#var(--foreground)",
+                  }}
+                >
                   주소
                 </label>
-                <div className="flex gap-3">
+                <div className="flex items-center gap-3">
                   <div className="relative flex-1">
                     <MapPinned
-                      size={18}
-                      className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2"
-                      style={{ color: '#8e95b2' }}
+                      size={16}
+                      className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2"
+                      style={{ color: "#8e95b2" }}
                     />
                     <input
                       value={address}
                       onChange={(event) => setAddress(event.target.value)}
                       placeholder="가맹점 주소를 입력해주세요"
-                      className="input-base h-12 rounded-2xl px-4 pl-11 text-[15px]"
+                      className="input-base h-12 rounded-2xl pr-4 pl-9 text-[15px]"
+                      style={{ paddingLeft: "36px", paddingRight: "16px" }}
                     />
                   </div>
                   <button
@@ -272,7 +311,11 @@ export default function SignupStorePage() {
                     onClick={handleAddressSearch}
                     disabled={!isAddressSearchReady && !window.daum?.Postcode}
                     className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-2xl border px-4 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
-                    style={{ borderColor: 'var(--input-border)', background: 'var(--card)', color: '#ffffff' }}
+                    style={{
+                      borderColor: "var(--input-border)",
+                      background: "var(--card)",
+                      color: "#var(--foreground)",
+                    }}
                   >
                     <Search size={16} />
                     주소 검색
@@ -284,8 +327,16 @@ export default function SignupStorePage() {
                   placeholder="우편번호"
                   className="input-base h-12 rounded-2xl px-4 text-[15px]"
                 />
-                <p style={{ fontSize: 'var(--font-caption)', color: addressSearchError ? 'var(--danger)' : 'var(--muted-foreground)' }}>
-                  {addressSearchError || '제출 시 입력한 주소를 기반으로 regionCode를 자동 조회합니다.'}
+                <p
+                  style={{
+                    fontSize: "var(--font-caption)",
+                    color: addressSearchError
+                      ? "var(--danger)"
+                      : "var(--muted-foreground)",
+                  }}
+                >
+                  {addressSearchError ||
+                    "제출 시 입력한 주소를 기반으로 regionCode를 자동 조회합니다."}
                 </p>
               </div>
 
@@ -301,7 +352,10 @@ export default function SignupStorePage() {
                 onChange={setPin}
                 placeholder="6자리 PIN을 입력해주세요"
                 inputMode="numeric"
-                helperText={errorMessage || '정산 승인 등에 사용할 6자리 PIN을 설정해주세요.'}
+                helperText={
+                  errorMessage ||
+                  "정산 승인 등에 사용할 6자리 PIN을 설정해주세요."
+                }
               />
               <SignupFileField
                 label="증빙 서류 파일"
@@ -310,17 +364,18 @@ export default function SignupStorePage() {
                 helperText="사업자 등록증 등 증빙 서류 파일을 첨부해주세요."
                 onChange={(file) => {
                   setDocumentFile(file);
-                  setDocumentName(file?.name ?? '');
+                  setDocumentName(file?.name ?? "");
                 }}
               />
             </SignupFormCard>
 
             <SignupInfoBanner>
-              주소가 정확해야 올바른 지역 코드가 조회됩니다. 카테고리 값은 백엔드에 등록된 가맹점 카테고리와 일치해야 합니다.
+              주소가 정확해야 올바른 지역 코드가 조회됩니다. 카테고리 값은
+              백엔드에 등록된 가맹점 카테고리와 일치해야 합니다.
             </SignupInfoBanner>
 
             <Button type="submit" size="lg" fullWidth disabled={isSubmitting}>
-              {isSubmitting ? '가입 중...' : '회원가입'}
+              {isSubmitting ? "가입 중..." : "회원가입"}
             </Button>
           </form>
         </SignupPageShell>
