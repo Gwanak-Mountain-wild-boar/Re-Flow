@@ -77,8 +77,10 @@ export default function StoreQrPage() {
   const { data: statusData } = useQuery({
     queryKey: ['paymentStatus', paymentData?.paymentId],
     queryFn: async (): Promise<PaymentStatusResponse> => {
+      console.log(paymentData)
       const res = await api.get<{ status: number; message: string; data: PaymentStatusResponse }>(
-        `/api/payments/status?paymentId=${paymentData!.paymentId}`,
+        
+        `/api/payments/status/${paymentData!.paymentId}`,
       );
       return res.data.data;
     },
