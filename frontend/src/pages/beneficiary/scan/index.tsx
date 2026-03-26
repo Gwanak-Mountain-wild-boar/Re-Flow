@@ -35,7 +35,7 @@ export default function BeneficiaryScanPage() {
   const streamRef = useRef<MediaStream | null>(null);
 
   // ---------------------------------------------------------------------------
-  // 카메라 시작
+  // 1. 카메라 권한 및 스트림 획득 (최초 1회 실행)
   // ---------------------------------------------------------------------------
   useEffect(() => {
     const startCamera = async () => {
@@ -44,53 +44,16 @@ export default function BeneficiaryScanPage() {
           video: { facingMode: { ideal: 'environment' } },
         });
         streamRef.current = stream;
-        setPermission('granted');
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          // 즉시 play 시도, 성공하면 scanLoop 시작
-          try {
-            // eslint-disable-next-line @typescript-eslint/no-floating-promises
-            videoRef.current.play().then(() => {
-              scanLoop();
-            }).catch(() => {
-              // play() 거부 시 onloadedmetadata 폴백 사용
-            });
-          } catch {}
-
-          videoRef.current.onloadedmetadata = () => {
-            videoRef.current?.play().catch(() => {});
-            scanLoop();
-          };
-
-          // safety fallback: 메타데이터나 play가 안 올 경우 보장적으로 scanLoop 실행
-          setTimeout(() => {
-            if (!isScanningRef.current) scanLoop();
-          }, 300);
-        }
+        setPermission('granted'); // 상태를 변경하여 화면에 <video>를 그리도록 유도
       } catch (err) {
         if ((err as Error).name === 'NotAllowedError') {
           setPermission('denied');
         } else {
+          // 후면 카메라 실패 시 전면/기본 카메라로 재시도
           try {
-            const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-            streamRef.current = stream;
+            const fallbackStream = await navigator.mediaDevices.getUserMedia({ video: true });
+            streamRef.current = fallbackStream;
             setPermission('granted');
-            if (videoRef.current) {
-              videoRef.current.srcObject = stream;
-              try {
-                // eslint-disable-next-line @typescript-eslint/no-floating-promises
-                videoRef.current.play().then(() => scanLoop()).catch(() => {});
-              } catch {}
-
-              videoRef.current.onloadedmetadata = () => {
-                videoRef.current?.play().catch(() => {});
-                scanLoop();
-              };
-
-              setTimeout(() => {
-                if (!isScanningRef.current) scanLoop();
-              }, 300);
-            }
           } catch {
             setPermission('denied');
           }
@@ -102,10 +65,35 @@ export default function BeneficiaryScanPage() {
 
     return () => {
       cancelAnimationFrame(animFrameRef.current);
-      streamRef.current?.getTracks().forEach((t) => t.stop());
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+      }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // ---------------------------------------------------------------------------
+  // 2. <video> 태그가 화면에 그려진 직후에 스트림을 연결하고 재생 (permission 변경 시 실행)
+  // ---------------------------------------------------------------------------
+  useEffect(() => {
+    if (permission === 'granted' && videoRef.current && streamRef.current) {
+      // 이제 videoRef가 null이 아니므로 안전하게 스트림을 연결합니다.
+      videoRef.current.srcObject = streamRef.current;
+
+      videoRef.current.play().then(() => {
+        // 영상 재생이 성공하면 QR 스캔 루프 시작
+        scanLoop();
+      }).catch((error) => {
+        console.warn('자동 재생 거부됨. onloadedmetadata 대기', error);
+      });
+
+      // 만약 play()가 즉시 안 될 경우를 대비한 폴백(Fallback)
+      videoRef.current.onloadedmetadata = () => {
+        videoRef.current?.play().catch(() => {});
+        scanLoop();
+      };
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [permission]); // permission이 'checking'에서 'granted'로 바뀔 때 딱 한 번 실행됨
   // ---------------------------------------------------------------------------
   // QR 스캔 루프
   // ---------------------------------------------------------------------------
