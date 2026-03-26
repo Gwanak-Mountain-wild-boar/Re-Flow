@@ -7,6 +7,7 @@ import com.a103.backend.auth.dto.request.DonorSignupRequest;
 import com.a103.backend.auth.dto.request.LoginRequest;
 import com.a103.backend.auth.dto.request.StoreSignupRequest;
 import com.a103.backend.auth.dto.response.LoginResponse;
+import com.a103.backend.blockchain.service.BlockchainManagerService;
 import com.a103.backend.common.security.JwtTokenProvider;
 import com.a103.backend.region.entity.Region;
 import com.a103.backend.region.repository.RegionRepository;
@@ -19,8 +20,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.UUID;
-
 @Service
 @RequiredArgsConstructor
 public class AuthService {
@@ -30,6 +29,7 @@ public class AuthService {
     private final RegionRepository regionRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
+    private final BlockchainManagerService blockchainManagerService;
 
     @Transactional(readOnly = true)
     public LoginResponse login(LoginRequest request) {
@@ -166,15 +166,22 @@ public class AuthService {
             String categoryCode,
             Integer regionCode
     ) {
+        String[] wallet;
+        try {
+            wallet = blockchainManagerService.createCustodialWallet();
+        } catch (Exception exception) {
+            throw AuthException.walletCreationFailed();
+        }
+
         Account account = accountRepository.save(Account.builder()
                 .accountId(accountRepository.getNextAccountId())
                 .accountType(Account.AccountType.USER)
                 .status(Account.AccountStatus.ACTIVATED)
-                .encryptedWalletKey(generateAccountValue("key"))
-                .walletAddress(generateAccountValue("wallet"))
+                .encryptedWalletKey(wallet[1])
+                .walletAddress(wallet[0])
                 .build());
 
-        return userRepository.save(User.builder()
+        User user = userRepository.save(User.builder()
                 .account(account)
                 .categoryCode(categoryCode)
                 .roleType(roleType)
@@ -185,9 +192,21 @@ public class AuthService {
                 .pinCodeHash(passwordEncoder.encode(pin))
                 .regionCode(regionCode)
                 .build());
+
+        try {
+            blockchainManagerService.assignRole(account.getWalletAddress(), toBlockchainRole(roleType));
+        } catch (Exception exception) {
+            throw AuthException.walletRoleAssignmentFailed();
+        }
+
+        return user;
     }
 
-    private String generateAccountValue(String prefix) {
-        return prefix + "-" + UUID.randomUUID();
+    private int toBlockchainRole(User.RoleType roleType) {
+        return switch (roleType) {
+            case DONOR -> 1;
+            case BENEFICIARY -> 2;
+            case STORE -> 3;
+        };
     }
 }
