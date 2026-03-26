@@ -145,7 +145,7 @@ export function DonorDonationHistoryPage() {
                             color: 'var(--foreground)',
                           }}
                         >
-                          {item.tokenAmount.toLocaleString()} TOK
+                          {item.tokenAmount.toLocaleString()} RFL
                         </p>
                         <span className={statusClass}>{statusLabel}</span>
                       </div>
