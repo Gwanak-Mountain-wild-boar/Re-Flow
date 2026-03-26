@@ -41,12 +41,16 @@ function StatCard({
 
 export default function OnboardingPage() {
   const navigate = useNavigate();
+  const isInitialized = useRef(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const mouse = useRef({ x: 0, y: 0 });
   const [, setScrolled] = useState(false);
   const [loginHover, setLoginHover] = useState(false);
 
   useEffect(() => {
+    if (isInitialized.current) return;
+    isInitialized.current = true;
+
     const handleScroll = () => setScrolled(window.scrollY > 50);
     const handleMouseMove = (e: MouseEvent) => {
       mouse.current.x = (e.clientX / window.innerWidth) * 2 - 1;
@@ -54,88 +58,103 @@ export default function OnboardingPage() {
     };
 
     let animationFrameId: number;
+    let renderer: any;
 
-    const initThree = () => {
-      const script = document.createElement("script");
-      script.src =
-        "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js";
-      script.onload = () => {
-        const THREE = (window as any).THREE;
-        if (!canvasRef.current) return;
+    const initThree = (THREE: any) => {
+      if (!canvasRef.current) return;
 
-        const heroEl = canvasRef.current.parentElement;
-        const w = heroEl?.clientWidth ?? window.innerWidth;
-        const h = heroEl?.clientHeight ?? window.innerHeight;
+      const heroEl = canvasRef.current.parentElement;
+      const w = heroEl?.clientWidth ?? window.innerWidth;
+      const h = heroEl?.clientHeight ?? window.innerHeight;
 
-        const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(75, w / h, 0.1, 1000);
-        camera.position.z = 7;
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(75, w / h, 0.1, 1000);
+      camera.position.z = 7;
 
-        const renderer = new THREE.WebGLRenderer({
-          canvas: canvasRef.current,
-          alpha: true,
-          antialias: true,
-        });
-        renderer.setSize(w, h);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer = new THREE.WebGLRenderer({
+        canvas: canvasRef.current,
+        alpha: true,
+        antialias: true,
+      });
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
-        const points: any[] = [];
-        for (let i = 0; i <= 100; i++) {
-          const t = (i / 100) * Math.PI * 2;
-          const scale = 4.0;
-          const x = (scale * Math.cos(t)) / (1 + Math.sin(t) * Math.sin(t));
-          const y =
-            (scale * Math.sin(t) * Math.cos(t)) /
-            (1 + Math.sin(t) * Math.sin(t));
-          const z = Math.sin(t * 2) * 0.5;
-          points.push(new THREE.Vector3(x, y, z));
-        }
+      const points: any[] = [];
+      for (let i = 0; i <= 100; i++) {
+        const t = (i / 100) * Math.PI * 2;
+        const scale = 4.0;
+        const x = (scale * Math.cos(t)) / (1 + Math.sin(t) * Math.sin(t));
+        const y =
+          (scale * Math.sin(t) * Math.cos(t)) / (1 + Math.sin(t) * Math.sin(t));
+        const z = Math.sin(t * 2) * 0.5;
+        points.push(new THREE.Vector3(x, y, z));
+      }
 
-        const curve = new THREE.CatmullRomCurve3(points);
-        const geometry = new THREE.TubeGeometry(curve, 100, 0.2, 20, true);
-        const material = new THREE.MeshStandardMaterial({
-          color: 0xd693bb,
-          metalness: 0.3,
-          roughness: 0.4,
-          emissive: 0xf4dce9,
-          emissiveIntensity: 0.5,
-          transparent: true,
-          opacity: 0.85,
-        });
+      const curve = new THREE.CatmullRomCurve3(points);
+      const geometry = new THREE.TubeGeometry(curve, 100, 0.2, 20, true);
+      const material = new THREE.MeshStandardMaterial({
+        color: 0xd693bb,
+        metalness: 0.3,
+        roughness: 0.4,
+        emissive: 0xf4dce9,
+        emissiveIntensity: 0.5,
+        transparent: true,
+        opacity: 0.85,
+      });
 
-        const mesh = new THREE.Mesh(geometry, material);
-        scene.add(mesh);
+      const mesh = new THREE.Mesh(geometry, material);
+      scene.add(mesh);
 
-        const light1 = new THREE.PointLight(0xffffff, 1.5, 100);
-        light1.position.set(5, 5, 10);
-        scene.add(light1);
-        scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+      const light1 = new THREE.PointLight(0xffffff, 1.5, 100);
+      light1.position.set(5, 5, 10);
+      scene.add(light1);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.6));
 
-        const animate = () => {
-          animationFrameId = requestAnimationFrame(animate);
-          const targetX = mouse.current.y * 0.8;
-          const targetY = mouse.current.x * 0.8;
-          mesh.rotation.x += (targetX - mesh.rotation.x) * 0.05;
-          mesh.rotation.y += (targetY - mesh.rotation.y) * 0.05;
-          mesh.rotation.z += 0.005;
-          renderer.render(scene, camera);
-        };
-        animate();
+      const animate = () => {
+        animationFrameId = requestAnimationFrame(animate);
+        const targetX = mouse.current.y * 0.8;
+        const targetY = mouse.current.x * 0.8;
+        mesh.rotation.x += (targetX - mesh.rotation.x) * 0.05;
+        mesh.rotation.y += (targetY - mesh.rotation.y) * 0.05;
+        mesh.rotation.z += 0.005;
+        renderer.render(scene, camera);
       };
-      document.head.appendChild(script);
+      animate();
     };
 
-    initThree();
+    // 이미 로드된 경우 재사용, 아닌 경우에만 script 추가
+    if ((window as `any`).THREE) {
+      initThree((window as any).THREE);
+    } else {
+      const existingScript = document.querySelector(
+        'script[src*="three.min.js"]',
+      );
+      if (!existingScript) {
+        const script = document.createElement("script");
+        script.src =
+          "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js";
+        script.onload = () => initThree((window as any).THREE);
+        document.head.appendChild(script);
+      } else {
+        existingScript.addEventListener("load", () =>
+          initThree((window as any).THREE),
+        );
+      }
+    }
+
     window.addEventListener("scroll", handleScroll);
     window.addEventListener("mousemove", handleMouseMove);
 
     return () => {
+      isInitialized.current = false;
       window.removeEventListener("scroll", handleScroll);
       window.removeEventListener("mousemove", handleMouseMove);
       cancelAnimationFrame(animationFrameId);
+      if (renderer) {
+        renderer.dispose();
+      }
     };
   }, []);
-
   return (
     <div className="min-h-[100dvh]" style={{ background: "var(--background)" }}>
       {/* Header */}
