@@ -1,6 +1,7 @@
 export interface DonationHistoryItem {
   donationId: number;
   regionCode: number;
+  regionName?: string;
   tokenAmount: number;
   createdAt: string;
   status: string;

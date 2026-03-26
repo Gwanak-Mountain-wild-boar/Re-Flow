@@ -12,13 +12,21 @@ interface NavItem {
   icon: React.ComponentType<{ size?: number; style?: React.CSSProperties }>;
 }
 
+interface BottomNavStyle {
+  background: string;
+  borderTop: string;
+  activeIcon: string;
+  activeLabel: string;
+  inactiveColor: string;
+}
+
 // ---------------------------------------------------------------------------
 // Tab config per role
 // ---------------------------------------------------------------------------
 const NAV_CONFIG: Record<BottomNavRole, NavItem[]> = {
   DONOR: [
     { label: '홈', path: '/donor', icon: House },
-    { label: '기부 통계', path: '/donor?view=stats', icon: BarChart2 },
+    { label: '기부 내역', path: '/donor/history', icon: BarChart2 },
     { label: '설정', path: '/settings', icon: Settings },
   ],
   BENEFICIARY: [
@@ -33,6 +41,33 @@ const NAV_CONFIG: Record<BottomNavRole, NavItem[]> = {
   ],
 };
 
+const NAV_STYLE_CONFIG: Record<BottomNavRole, BottomNavStyle> = {
+  DONOR: {
+    background:
+      'linear-gradient(180deg, rgba(255, 248, 250, 0.94) 0%, rgba(249, 241, 233, 0.98) 100%)',
+    borderTop: '1px solid rgba(224, 206, 209, 0.92)',
+    activeIcon: 'var(--primary)',
+    activeLabel: 'var(--foreground)',
+    inactiveColor: '#8f8aa0',
+  },
+  BENEFICIARY: {
+    background:
+      'linear-gradient(180deg, rgba(255, 248, 250, 0.94) 0%, rgba(249, 241, 233, 0.98) 100%)',
+    borderTop: '1px solid rgba(224, 206, 209, 0.92)',
+    activeIcon: 'var(--primary)',
+    activeLabel: 'var(--foreground)',
+    inactiveColor: '#8f8aa0',
+  },
+  STORE: {
+    background:
+      'linear-gradient(180deg, rgba(255, 248, 250, 0.94) 0%, rgba(249, 241, 233, 0.98) 100%)',
+    borderTop: '1px solid rgba(224, 206, 209, 0.92)',
+    activeIcon: 'var(--primary)',
+    activeLabel: 'var(--foreground)',
+    inactiveColor: '#8f8aa0',
+  },
+};
+
 // ---------------------------------------------------------------------------
 // BottomNav
 // ---------------------------------------------------------------------------
@@ -45,14 +80,15 @@ export default function BottomNav({ role }: BottomNavProps) {
   const location = useLocation();
 
   const items = NAV_CONFIG[role];
+  const navStyle = NAV_STYLE_CONFIG[role];
   const currentPath = location.pathname + location.search;
 
   return (
     <nav
-      className="fixed bottom-0 left-1/2 z-40 w-full max-w-[430px] -translate-x-1/2 backdrop-blur"
-      style={{ borderTop: '1px solid var(--border)', background: 'rgba(10, 14, 24, 0.95)' }}
+      className="fixed bottom-0 left-1/2 z-40 w-full max-w-[430px] -translate-x-1/2 overflow-hidden rounded-t-[26px] backdrop-blur"
+      style={{ borderTop: navStyle.borderTop, background: navStyle.background }}
     >
-      <ul className="grid grid-cols-3 px-2 pb-5 pt-2">
+      <ul className="grid grid-cols-3 px-2 pb-2 pt-3">
         {items.map((item) => {
           const Icon = item.icon;
           const active = currentPath === item.path;
@@ -62,17 +98,17 @@ export default function BottomNav({ role }: BottomNavProps) {
               <button
                 type="button"
                 onClick={() => navigate(item.path)}
-                className="flex w-full flex-col items-center justify-center gap-1 rounded-xl py-2"
+                className="flex w-full flex-col items-center justify-center gap-1 rounded-xl py-2.5"
               >
                 <Icon
                   size={18}
-                  style={{ color: active ? 'var(--primary-strong)' : 'var(--muted-foreground)' }}
+                  style={{ color: active ? navStyle.activeIcon : navStyle.inactiveColor }}
                 />
                 <span
                   style={{
                     fontSize: 'var(--font-micro)',
                     fontWeight: 'var(--weight-medium)',
-                    color: active ? '#ffffff' : 'var(--muted-foreground)',
+                    color: active ? navStyle.activeLabel : navStyle.inactiveColor,
                   }}
                 >
                   {item.label}

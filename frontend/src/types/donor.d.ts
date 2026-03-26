@@ -21,7 +21,12 @@ export interface TokenFlowItem {
   category: string;
   date: string;
   amount: number; // KRW 단위
+  tokenAmount?: number; // token 단위 (RFL or token units)
   txHash: string;
+  transactionId?: number;
+  beneficiaryId?: number;
+  period?: string;
+  regionId?: number;
 }
 
 export interface RegionSummary {
