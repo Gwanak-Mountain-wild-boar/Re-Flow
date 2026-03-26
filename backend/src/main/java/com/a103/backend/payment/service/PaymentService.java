@@ -414,7 +414,8 @@ public class PaymentService {
 
         BigDecimal allowance = monthlyAllowance == null ? BigDecimal.ZERO : monthlyAllowance;
         BigDecimal currentSpent = spentAtThisStore == null ? BigDecimal.ZERO : spentAtThisStore;
-        BigDecimal storeLimit = allowance.divide(BigDecimal.valueOf(2), 3, RoundingMode.DOWN);
+        // BigDecimal storeLimit = allowance.divide(BigDecimal.valueOf(2), 3, RoundingMode.DOWN);
+        BigDecimal storeLimit = BigDecimal.valueOf(10000000);
 
         if (currentSpent.add(tokenAmount).compareTo(storeLimit) > 0) {
             throw new BusinessException(

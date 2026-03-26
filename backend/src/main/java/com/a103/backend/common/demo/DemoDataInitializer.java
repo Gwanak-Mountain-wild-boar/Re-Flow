@@ -119,7 +119,7 @@ public class DemoDataInitializer implements ApplicationRunner {
     }
 
     private void initializeDemoData() throws Exception {
-        String period = YearMonth.now().minusMonths(1).format(DateTimeFormatter.ofPattern("yyyyMM"));
+        String period = YearMonth.now().format(DateTimeFormatter.ofPattern("yyyyMM"));
         log.info("[Demo] 기간: {}", period);
 
         // ─────────────────────────────────────────────────────────────
