@@ -163,19 +163,18 @@ public class RegionService {
         }
     }
 
-    public RegionPaymentHistoryResponse getCurrentMonthPaymentHistories(
+    public RegionPaymentHistoryResponse getPaymentHistories(
             Integer regionId,
+            String period,
             int page,
             int size
     ) {
-        validatePageRequest(regionId, page, size);
-
-        String currentPeriod = currentPeriod();
+        validatePageRequest(regionId, period, page, size);
 
         Page<RegionPaymentHistoryItem> rawPage =
                 transactionRepository.findRegionPaymentHistories(
                         regionId,
-                        currentPeriod,
+                        period,
                         Transaction.TransactionType.PAYMENT,
                         User.RoleType.STORE,
                         PageRequest.of(page, size)
@@ -202,6 +201,25 @@ public class RegionService {
                 rawPage.getTotalElements(),
                 items
         );
+    }
+
+    private void validatePageRequest(Integer regionId, String period, int page, int size) {
+        if (regionId == null || regionId <= 0) {
+            throw new IllegalArgumentException("유효하지 않은 지역 ID입니다.");
+        }
+
+        if (period == null || !period.matches("^\\d{6}$")) {
+            throw new IllegalArgumentException("period는 yyyyMM 형식이어야 합니다.");
+        }
+
+        int month = Integer.parseInt(period.substring(4, 6));
+        if (month < 1 || month > 12) {
+            throw new IllegalArgumentException("period의 월 정보가 올바르지 않습니다.");
+        }
+
+        if (page < 0 || size <= 0) {
+            throw new IllegalArgumentException("유효하지 않은 페이지 요청입니다.");
+        }
     }
 
     private void validatePageRequest(Integer regionId, int page, int size) {
