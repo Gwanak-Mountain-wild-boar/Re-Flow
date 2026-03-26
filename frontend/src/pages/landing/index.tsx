@@ -96,7 +96,10 @@ export default function OnboardingPage() {
                 letterSpacing: '-0.02em',
               }}
             >
-              기부 → 바우처 발행 → 가맹점 사용 → 정산·소각까지
+              기부{' '}
+              <span style={{ whiteSpace: 'nowrap' }}>→ 토큰 발행</span>{' '}
+              <span style={{ whiteSpace: 'nowrap' }}>→ 가맹점 사용</span>{' '}
+              <span style={{ whiteSpace: 'nowrap' }}>→ 정산·소각까지</span>
             </p>
             <p
               style={{
