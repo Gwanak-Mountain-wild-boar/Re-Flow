@@ -227,16 +227,24 @@ export default function OnboardingPage() {
 
         {/* 텍스트 콘텐츠: 430px 기준 중앙 정렬 */}
         <div className="relative z-20 mx-auto w-full max-w-[430px] px-8 text-center">
-          <h1
-            className="mb-8 font-bold leading-[1.15] tracking-tight"
-            style={{ fontSize: "42px", color: "var(--foreground)" }}
-          >
-            Re:Flow와 함께
-            <br />
-            <span className="text-gradient">기부가 동네 상권으로</span>
-            <br />
-            이어집니다
-          </h1>
+          <div className="hero-text-box mb-8">
+            <h1
+              className="font-bold leading-[1.15] tracking-tight"
+              style={{ fontSize: "42px", color: "var(--foreground)" }}
+            >
+              <span style={{color: "#ff758e"}}>Re:Flow</span>
+              <span>와 함께</span>
+              <br />
+              <span style={{color: "#fb9a88"}}>기부</span>
+              <span>가</span>
+              <span className="keep-one-line">
+                <span style={{color: "#f8bf82"}}>동네 상권</span>
+                으로
+              </span>
+              <br />
+              이어집니다
+            </h1>
+          </div>
 
           <div
             className="mx-auto mb-12 max-w-[320px] rounded-3xl p-6"
