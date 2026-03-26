@@ -7,7 +7,8 @@ export interface PaymentHistoryItem {
 
 export interface CreatePaymentResponse {
   paymentId: string;
-  qrToken:   string;
+  status: string;
+  createdAt: string;
   expiredAt: string; // ISO 8601
 }
 
@@ -19,10 +20,11 @@ export interface PaymentStatusResponse {
 export type PaymentStatus = PaymentStatusResponse;
 
 export interface QrPayload {
+  paymentId:   string;
   storeUserId: number;
   storeName:   string;
-  amount:      number; // KRW 단위
-  exp:         number; // Unix timestamp (초)
+  amount:      number;   // KRW 단위
+  expiredAt:   string;   // ISO 문자열
 }
 
 export type PaymentErrorCode =

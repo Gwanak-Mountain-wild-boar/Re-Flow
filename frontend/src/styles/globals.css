@@ -10,8 +10,8 @@
   --foreground: #1f2433;
   --muted-foreground: #7886a5;
 
-  --primary: #d693bb;
-  --primary-strong: #e8a37f;
+  --primary: #ff758e;
+  --primary-strong: #f8bf82;
   --primary-soft: #f4dce9;
 
   --success: #56b981;
@@ -64,6 +64,11 @@
 * {
   box-sizing: border-box;
   word-break: keep-all;
+}
+
+.keep-one-line {
+  white-space: nowrap; /* 공백이 있어도 줄바꿈을 절대 하지 않음 */
+  display: inline-block; /* span 요소에 확실히 적용되도록 설정 */
 }
 
 html,
@@ -164,6 +169,15 @@ a {
 
 .card-interactive:active {
   transform: scale(0.99);
+}
+
+.hero-text-box {
+  display: inline-block;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: 20px;
+  padding: 20px 28px;
 }
 
 .input-base {
@@ -278,7 +292,13 @@ a {
 }
 
 .bg-primary-gradient {
-  background: linear-gradient(90deg, var(--primary) 0%, var(--primary-strong) 100%);
+  background: linear-gradient(90deg, #ff758e 0%, #f8bf82 100%);
+  color: #ffffff !important;
+}
+
+.bg-primary-gradient * {
+  color: #ffffff !important;
+  text-decoration: none; /* 링크(a) 태그의 밑줄 방지 */
 }
 
 .shadow-primary {

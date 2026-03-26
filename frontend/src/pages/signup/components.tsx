@@ -1,4 +1,4 @@
-import type { ChangeEvent, ReactNode } from 'react';
+import type { ChangeEvent, ReactNode } from "react";
 import {
   ChevronDown,
   Heart,
@@ -6,8 +6,8 @@ import {
   Store,
   Upload,
   WalletCards,
-} from 'lucide-react';
-import { cn } from '@/utils/cn';
+} from "lucide-react";
+import { cn } from "@/utils/cn";
 
 interface SignupPageShellProps {
   children: ReactNode;
@@ -25,8 +25,8 @@ interface SignupTextFieldProps {
   placeholder: string;
   value: string;
   onChange: (value: string) => void;
-  type?: 'text' | 'email' | 'password';
-  inputMode?: React.InputHTMLAttributes<HTMLInputElement>['inputMode'];
+  type?: "text" | "email" | "password";
+  inputMode?: React.InputHTMLAttributes<HTMLInputElement>["inputMode"];
   helperText?: string;
 }
 
@@ -56,23 +56,23 @@ interface SignupCheckboxProps {
 interface SignupRoleCardProps {
   title: string;
   description: string;
-  accent: 'pink' | 'purple' | 'orange';
-  icon: 'heart' | 'wallet' | 'store';
+  accent: "pink" | "purple" | "orange";
+  icon: "heart" | "wallet" | "store";
   onClick: () => void;
 }
 
 const accentStyles = {
   pink: {
-    color: '#d691b8',
-    iconBackground: 'rgba(246, 235, 241, 0.98)',
+    color: "#d691b8",
+    iconBackground: "rgba(246, 235, 241, 0.98)",
   },
   purple: {
-    color: '#ae99de',
-    iconBackground: 'rgba(239, 235, 249, 0.98)',
+    color: "#ae99de",
+    iconBackground: "rgba(239, 235, 249, 0.98)",
   },
   orange: {
-    color: '#e6a873',
-    iconBackground: 'rgba(250, 239, 229, 0.98)',
+    color: "#e6a873",
+    iconBackground: "rgba(250, 239, 229, 0.98)",
   },
 } as const;
 
@@ -84,7 +84,12 @@ const roleIcons = {
 
 export function SignupPageShell({ children, className }: SignupPageShellProps) {
   return (
-    <main className={cn('mx-auto flex min-h-[calc(100vh-56px)] max-w-md flex-col px-6 pb-16 pt-10', className)}>
+    <main
+      className={cn(
+        "mx-auto flex min-h-[calc(100vh-56px)] max-w-md flex-col px-6 pb-16 pt-10",
+        className,
+      )}
+    >
       {children}
     </main>
   );
@@ -97,13 +102,13 @@ export function SignupBrandMark() {
         className="flex h-[140px] w-[140px] flex-col items-center justify-center rounded-[28px]"
         style={{
           background:
-            'radial-gradient(circle at 50% 24%, rgba(227, 244, 255, 0.96) 0%, rgba(245, 232, 239, 0.94) 54%, rgba(243, 220, 205, 0.72) 100%)',
-          boxShadow: '0 18px 34px rgba(214, 147, 187, 0.16)',
+            "radial-gradient(circle at 50% 24%, rgba(227, 244, 255, 0.96) 0%, rgba(245, 232, 239, 0.94) 54%, rgba(243, 220, 205, 0.72) 100%)",
+          boxShadow: "0 18px 34px rgba(214, 147, 187, 0.16)",
         }}
       >
         <div
           style={{
-            fontSize: '42px',
+            fontSize: "42px",
             lineHeight: 1,
             marginBottom: 10,
           }}
@@ -113,9 +118,9 @@ export function SignupBrandMark() {
         <div className="text-center">
           <div
             style={{
-              fontSize: '29px',
-              fontWeight: 'var(--weight-bold)',
-              letterSpacing: '-0.04em',
+              fontSize: "29px",
+              fontWeight: "var(--weight-bold)",
+              letterSpacing: "-0.04em",
             }}
             className="text-gradient"
           >
@@ -123,11 +128,11 @@ export function SignupBrandMark() {
           </div>
           <p
             style={{
-              margin: '4px 0 0',
-              fontSize: '9px',
-              color: '#64708d',
-              fontWeight: 'var(--weight-semibold)',
-              letterSpacing: '0.08em',
+              margin: "4px 0 0",
+              fontSize: "9px",
+              color: "#64708d",
+              fontWeight: "var(--weight-semibold)",
+              letterSpacing: "0.08em",
             }}
           >
             BLOCKCHAIN SERVICE
@@ -138,16 +143,20 @@ export function SignupBrandMark() {
   );
 }
 
-export function SignupSectionTitle({ title, description, centered = false }: SignupSectionTitleProps) {
+export function SignupSectionTitle({
+  title,
+  description,
+  centered = false,
+}: SignupSectionTitleProps) {
   return (
-    <section className={cn('mb-7', centered && 'text-center')}>
+    <section className={cn("mb-7", centered && "text-center")}>
       <h2
         style={{
-          fontSize: '30px',
+          fontSize: "30px",
           lineHeight: 1.25,
-          fontWeight: 'var(--weight-bold)',
-          letterSpacing: '-0.04em',
-          color: 'var(--foreground)',
+          fontWeight: "var(--weight-bold)",
+          letterSpacing: "-0.04em",
+          color: "var(--foreground)",
           margin: 0,
         }}
       >
@@ -157,10 +166,10 @@ export function SignupSectionTitle({ title, description, centered = false }: Sig
         <p
           className="mt-4"
           style={{
-            fontSize: '15px',
+            fontSize: "15px",
             lineHeight: 1.65,
-            color: 'var(--muted-foreground)',
-            fontWeight: 'var(--weight-medium)',
+            color: "var(--muted-foreground)",
+            fontWeight: "var(--weight-medium)",
             marginBottom: 0,
           }}
         >
@@ -171,7 +180,13 @@ export function SignupSectionTitle({ title, description, centered = false }: Sig
   );
 }
 
-export function SignupRoleCard({ title, description, accent, icon, onClick }: SignupRoleCardProps) {
+export function SignupRoleCard({
+  title,
+  description,
+  accent,
+  icon,
+  onClick,
+}: SignupRoleCardProps) {
   const Icon = roleIcons[icon];
   const style = accentStyles[accent];
 
@@ -179,27 +194,27 @@ export function SignupRoleCard({ title, description, accent, icon, onClick }: Si
     <button
       type="button"
       onClick={onClick}
-      className="card-base card-interactive w-full rounded-[32px] px-8 py-9 text-left"
+      className="card-base card-interactive w-full rounded-[32px] px-10 py-8 text-left"
       style={{
-        background: 'rgba(255, 255, 255, 0.88)',
-        borderColor: 'rgba(225, 216, 229, 0.9)',
-        boxShadow: '0 10px 22px rgba(182, 177, 194, 0.12)',
+        background: "rgba(255, 255, 255, 0.88)",
+        borderColor: "rgba(225, 216, 229, 0.9)",
+        boxShadow: "0 10px 22px rgba(182, 177, 194, 0.12)",
       }}
     >
-      <div className="flex items-start gap-5">
+      <div className="flex items-center gap-5 px-4 py-4">
         <div
-          className="flex h-[58px] w-[58px] shrink-0 items-center justify-center rounded-[18px]"
+          className="flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-[18px]"
           style={{ background: style.iconBackground, color: style.color }}
         >
-          <Icon size={32} strokeWidth={1.9} />
+          <Icon size={38} strokeWidth={1.9} />
         </div>
         <div className="min-w-0 flex-1">
           <h3
             style={{
-              fontSize: '21px',
-              fontWeight: 'var(--weight-bold)',
-              color: 'var(--foreground)',
-              letterSpacing: '-0.03em',
+              fontSize: "21px",
+              fontWeight: "var(--weight-bold)",
+              color: "var(--foreground)",
+              letterSpacing: "-0.03em", 
               margin: 0,
             }}
           >
@@ -207,10 +222,10 @@ export function SignupRoleCard({ title, description, accent, icon, onClick }: Si
           </h3>
           <p
             style={{
-              fontSize: '15px',
+              fontSize: "15px",
               lineHeight: 1.55,
-              color: 'var(--muted-foreground)',
-              margin: '12px 0 0',
+              color: "var(--muted-foreground)",
+              margin: "4px 0 0",
             }}
           >
             {description}
@@ -226,13 +241,19 @@ export function SignupTextField({
   placeholder,
   value,
   onChange,
-  type = 'text',
+  type = "text",
   inputMode,
   helperText,
 }: SignupTextFieldProps) {
   return (
     <div className="space-y-2.5">
-      <label style={{ fontSize: 'var(--font-body)', fontWeight: 'var(--weight-semibold)', color: 'var(--foreground)' }}>
+      <label
+        style={{
+          fontSize: "var(--font-body)",
+          fontWeight: "var(--weight-semibold)",
+          color: "var(--foreground)",
+        }}
+      >
         {label}
       </label>
       <input
@@ -243,7 +264,16 @@ export function SignupTextField({
         placeholder={placeholder}
         className="input-base rounded-[22px] px-4 text-[15px]"
       />
-      {helperText ? <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>{helperText}</p> : null}
+      {helperText ? (
+        <p
+          style={{
+            fontSize: "var(--font-caption)",
+            color: "var(--muted-foreground)",
+          }}
+        >
+          {helperText}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -258,7 +288,13 @@ export function SignupSelectField({
 }: SignupSelectFieldProps) {
   return (
     <div className="space-y-2.5">
-      <label style={{ fontSize: 'var(--font-body)', fontWeight: 'var(--weight-semibold)', color: 'var(--foreground)' }}>
+      <label
+        style={{
+          fontSize: "var(--font-body)",
+          fontWeight: "var(--weight-semibold)",
+          color: "var(--foreground)",
+        }}
+      >
         {label}
       </label>
       <div className="relative">
@@ -266,8 +302,8 @@ export function SignupSelectField({
           value={value}
           onChange={(event) => onChange(event.target.value)}
           className={cn(
-            'input-base appearance-none rounded-[22px] px-4 pr-12 text-[15px]',
-            !value && 'text-[var(--input-placeholder)]'
+            "input-base appearance-none rounded-[22px] px-4 pr-12 text-[15px]",
+            !value && "text-[var(--input-placeholder)]",
           )}
         >
           <option value="" disabled>
@@ -282,56 +318,110 @@ export function SignupSelectField({
         <ChevronDown
           size={20}
           className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2"
-          style={{ color: '#8b96af' }}
+          style={{ color: "#8b96af" }}
         />
       </div>
-      {helperText ? <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>{helperText}</p> : null}
+      {helperText ? (
+        <p
+          style={{
+            fontSize: "var(--font-caption)",
+            color: "var(--muted-foreground)",
+          }}
+        >
+          {helperText}
+        </p>
+      ) : null}
     </div>
   );
 }
 
-export function SignupFileField({ label, fileName, helperText, accept, onChange }: SignupFileFieldProps) {
+export function SignupFileField({
+  label,
+  fileName,
+  helperText,
+  accept,
+  onChange,
+}: SignupFileFieldProps) {
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     onChange(event.target.files?.[0]);
   };
 
   return (
     <div className="space-y-2.5">
-      <label style={{ fontSize: 'var(--font-body)', fontWeight: 'var(--weight-semibold)', color: 'var(--foreground)' }}>
+      <label
+        style={{
+          fontSize: "var(--font-body)",
+          fontWeight: "var(--weight-semibold)",
+          color: "var(--foreground)",
+        }}
+      >
         {label}
       </label>
       <label
         className="flex min-h-[58px] cursor-pointer items-center gap-3 rounded-[22px] border px-4 py-3 transition hover:brightness-105"
-        style={{ borderColor: 'var(--input-border)', background: 'var(--input)' }}
+        style={{
+          borderColor: "var(--input-border)",
+          background: "var(--input)",
+        }}
       >
-        <Upload size={20} style={{ color: '#8b96af' }} />
+        <Upload size={20} style={{ color: "#8b96af" }} />
         <div className="min-w-0">
-          <div className="truncate text-[15px] font-medium" style={{ color: 'var(--foreground)' }}>
-            {fileName || '파일을 선택해주세요'}
+          <div
+            className="truncate text-[15px] font-medium"
+            style={{ color: "var(--foreground)" }}
+          >
+            {fileName || "파일을 선택해주세요"}
           </div>
-          <div style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>
+          <div
+            style={{
+              fontSize: "var(--font-caption)",
+              color: "var(--muted-foreground)",
+            }}
+          >
             PDF, JPG, PNG 파일 업로드
           </div>
         </div>
-        <input type="file" accept={accept} onChange={handleChange} className="hidden" />
+        <input
+          type="file"
+          accept={accept}
+          onChange={handleChange}
+          className="hidden"
+        />
       </label>
-      {helperText ? <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>{helperText}</p> : null}
+      {helperText ? (
+        <p
+          style={{
+            fontSize: "var(--font-caption)",
+            color: "var(--muted-foreground)",
+          }}
+        >
+          {helperText}
+        </p>
+      ) : null}
     </div>
   );
 }
 
-export function SignupCheckbox({ checked, onChange, label }: SignupCheckboxProps) {
+export function SignupCheckbox({
+  checked,
+  onChange,
+  label,
+}: SignupCheckboxProps) {
   return (
     <label
       className="flex items-center gap-3"
-      style={{ color: 'var(--foreground)', fontSize: 'var(--font-body)', fontWeight: 'var(--weight-medium)' }}
+      style={{
+        color: "var(--foreground)",
+        fontSize: "var(--font-body)",
+        fontWeight: "var(--weight-medium)",
+      }}
     >
       <input
         type="checkbox"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
         className="h-5 w-5 rounded border"
-        style={{ accentColor: 'var(--primary)' }}
+        style={{ accentColor: "var(--primary)" }}
       />
       <span>{label}</span>
     </label>
@@ -342,7 +432,10 @@ export function SignupFormCard({ children }: SignupPageShellProps) {
   return (
     <div
       className="rounded-[28px] border px-5 py-5"
-      style={{ background: 'rgba(255, 255, 255, 0.88)', borderColor: 'rgba(225, 216, 229, 0.9)' }}
+      style={{
+        background: "rgba(255, 255, 255, 0.88)",
+        borderColor: "rgba(225, 216, 229, 0.9)",
+      }}
     >
       <div className="space-y-5">{children}</div>
     </div>
@@ -353,10 +446,25 @@ export function SignupInfoBanner({ children }: SignupPageShellProps) {
   return (
     <div
       className="flex items-start gap-3 rounded-[22px] border px-4 py-3"
-      style={{ borderColor: 'rgba(214, 147, 187, 0.22)', background: 'rgba(214, 147, 187, 0.08)' }}
+      style={{
+        borderColor: "rgba(214, 147, 187, 0.22)",
+        background: "rgba(214, 147, 187, 0.08)",
+      }}
     >
-      <MapPinned size={18} className="mt-0.5 shrink-0" style={{ color: 'var(--primary)' }} />
-      <p style={{ fontSize: '13px', lineHeight: 1.55, color: 'var(--muted-foreground)' }}>{children}</p>
+      <MapPinned
+        size={18}
+        className="mt-0.5 shrink-0"
+        style={{ color: "var(--primary)" }}
+      />
+      <p
+        style={{
+          fontSize: "13px",
+          lineHeight: 1.55,
+          color: "var(--muted-foreground)",
+        }}
+      >
+        {children}
+      </p>
     </div>
   );
 }
