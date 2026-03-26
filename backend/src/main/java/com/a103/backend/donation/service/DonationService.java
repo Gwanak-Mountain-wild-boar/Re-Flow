@@ -2,6 +2,7 @@ package com.a103.backend.donation.service;
 
 import com.a103.backend.account.entity.Account;
 import com.a103.backend.account.repository.AccountRepository;
+import com.a103.backend.blockchain.dto.response.ConfirmDonationResponse;
 import com.a103.backend.blockchain.dto.response.DonateTxResponse;
 import com.a103.backend.blockchain.service.BlockchainManagerService;
 import com.a103.backend.common.exception.BusinessException;
@@ -97,6 +98,17 @@ public class DonationService {
                     donationTokenAmount
             );
 
+            long donationId = extractDonationId(txResult);
+
+            ConfirmDonationResponse confirmResult = confirmOnChainDonation(donationId);
+
+            log.info(
+                    "기부 온체인 확정 완료 - donationId={}, regionId={}, amount={}",
+                    confirmResult.getDonationId(),
+                    confirmResult.getRegionId(),
+                    confirmResult.getAmount()
+            );
+
             Transaction savedTransaction;
             try {
                 savedTransaction = saveDonationTransaction(
@@ -108,12 +120,13 @@ public class DonationService {
                 );
             } catch (Exception e) {
                 log.error(
-                        "CRITICAL - 온체인 기부 성공 후 DB 저장 실패. donorId={}, donorWallet={}, regionId={}, amount={}, txHash={}, idempotencyKey={}",
+                        "CRITICAL - 온체인 기부/확정 성공 후 DB 저장 실패. donorId={}, donorWallet={}, regionId={}, amount={}, txHash={}, donationId={}, idempotencyKey={}",
                         donorId,
                         donorAccount.getWalletAddress(),
                         regionId,
                         donationTokenAmount,
                         txResult.getTransactionHash(),
+                        donationId,
                         idempotencyKey,
                         e
                 );
@@ -268,6 +281,76 @@ public class DonationService {
             throw new BusinessException(
                     "BLOCKCHAIN_TX_HASH_MISSING",
                     "블록체인 기부 트랜잭션 해시가 없습니다.",
+                    HttpStatus.INTERNAL_SERVER_ERROR
+            );
+        }
+
+        return response;
+    }
+
+    private long extractDonationId(DonateTxResponse response) {
+        if (response == null
+                || response.getEvents() == null
+                || response.getEvents().getDonatedToRegion() == null) {
+            throw new BusinessException(
+                    "DONATION_EVENT_NOT_FOUND",
+                    "기부 생성 이벤트 정보를 확인할 수 없습니다.",
+                    HttpStatus.INTERNAL_SERVER_ERROR
+            );
+        }
+
+        long donationId = response.getEvents().getDonatedToRegion().getDonationId();
+
+        if (donationId <= 0) {
+            throw new BusinessException(
+                    "DONATION_ID_NOT_FOUND",
+                    "기부 생성 후 donationId를 확인할 수 없습니다.",
+                    HttpStatus.INTERNAL_SERVER_ERROR
+            );
+        }
+
+        return donationId;
+    }
+
+    private ConfirmDonationResponse confirmOnChainDonation(long donationId) throws Exception {
+        ConfirmDonationResponse response = blockchainManagerService.confirmRegionDonation(donationId);
+
+        if (response == null) {
+            throw new BusinessException(
+                    "CONFIRM_DONATION_FAILED",
+                    "기부 확정 응답이 없습니다.",
+                    HttpStatus.INTERNAL_SERVER_ERROR
+            );
+        }
+
+        if (response.getDonationId() <= 0) {
+            throw new BusinessException(
+                    "CONFIRM_DONATION_ID_INVALID",
+                    "확정된 donationId가 올바르지 않습니다.",
+                    HttpStatus.INTERNAL_SERVER_ERROR
+            );
+        }
+
+        if (response.getDonationId() != donationId) {
+            throw new BusinessException(
+                    "CONFIRM_DONATION_ID_MISMATCH",
+                    "확정된 donationId가 요청값과 일치하지 않습니다.",
+                    HttpStatus.INTERNAL_SERVER_ERROR
+            );
+        }
+
+        if (response.getRegionId() <= 0) {
+            throw new BusinessException(
+                    "CONFIRM_DONATION_REGION_INVALID",
+                    "확정된 지역 정보가 올바르지 않습니다.",
+                    HttpStatus.INTERNAL_SERVER_ERROR
+            );
+        }
+
+        if (response.getAmount() <= 0) {
+            throw new BusinessException(
+                    "CONFIRM_DONATION_AMOUNT_INVALID",
+                    "확정된 기부 금액 정보가 올바르지 않습니다.",
                     HttpStatus.INTERNAL_SERVER_ERROR
             );
         }

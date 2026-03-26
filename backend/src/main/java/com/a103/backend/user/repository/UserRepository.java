@@ -10,6 +10,7 @@ import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Integer> {
     Optional<User> findByEmail(String email);
+    Optional<User> findByUserId(Integer userId);
 
     @Query("""
     SELECT u.account.walletAddress
@@ -39,7 +40,7 @@ public interface UserRepository extends JpaRepository<User, Integer> {
       and u.regionCode is not null
     group by u.regionCode
 """)
-    java.util.List<RegionCountProjection> countBeneficiariesGroupedByRegion();
+    List<RegionCountProjection> countBeneficiariesGroupedByRegion();
 
     @Query("""
     select u.regionCode as regionCode, count(u) as count
@@ -48,5 +49,5 @@ public interface UserRepository extends JpaRepository<User, Integer> {
       and u.regionCode is not null
     group by u.regionCode
 """)
-    java.util.List<RegionCountProjection> countStoresGroupedByRegion();
+    List<RegionCountProjection> countStoresGroupedByRegion();
 }
