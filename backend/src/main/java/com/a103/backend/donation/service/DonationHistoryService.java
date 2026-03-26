@@ -4,6 +4,8 @@ import com.a103.backend.common.security.JwtTokenProvider;
 import com.a103.backend.donation.dto.response.DonationDetailResponse;
 import com.a103.backend.donation.dto.response.DonationHistoryItem;
 import com.a103.backend.donation.dto.response.DonationHistoryResponse;
+import com.a103.backend.region.entity.Region;
+import com.a103.backend.region.repository.RegionRepository;
 import com.a103.backend.transaction.entity.Transaction;
 import com.a103.backend.transaction.repository.TransactionRepository;
 import java.util.List;
@@ -21,6 +23,7 @@ public class DonationHistoryService {
 
     private final TransactionRepository transactionRepository;
     private final JwtTokenProvider jwtTokenProvider;
+    private final RegionRepository regionRepository;
 
     public DonationHistoryResponse getDonationHistories(String authorizationHeader, int page, int size) {
         if (page < 0 || size < 0) {
@@ -65,9 +68,13 @@ public class DonationHistoryService {
                 )
                 .orElseThrow(DonationHistoryException::donationNotFound);
 
+        Integer regionCode = transaction.getReceiverId();
+        String regionName = resolveRegionName(regionCode);
+
         return new DonationDetailResponse(
                 transaction.getTransactionId(),
-                transaction.getReceiverId(),
+                regionCode,
+                regionName,
                 transaction.getTokenAmount().longValue(),
                 "COMPLETED",
                 transaction.getCreatedAt()
@@ -75,13 +82,28 @@ public class DonationHistoryService {
     }
 
     private DonationHistoryItem toItem(Transaction transaction) {
+        Integer regionCode = transaction.getReceiverId();
+        String regionName = resolveRegionName(regionCode);
+
         return new DonationHistoryItem(
                 transaction.getTransactionId(),
-                transaction.getReceiverId(),
+                regionCode,
+                regionName,
                 transaction.getTokenAmount().longValue(),
                 "COMPLETED",
                 transaction.getCreatedAt()
         );
+    }
+
+    private String resolveRegionName(Integer regionCode) {
+        if (regionCode == null) {
+            return null;
+        }
+
+        Region region = regionRepository.findById(regionCode)
+                .orElseThrow(DonationHistoryException::donationNotFound);
+
+        return region.getSido() + " " + region.getSigungu();
     }
 
     private String extractToken(String authorizationHeader) {
