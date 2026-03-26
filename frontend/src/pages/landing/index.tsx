@@ -123,7 +123,7 @@ export default function OnboardingPage() {
     };
 
     // 이미 로드된 경우 재사용, 아닌 경우에만 script 추가
-    if ((window as `any`).THREE) {
+    if ((window as any).THREE) {
       initThree((window as any).THREE);
     } else {
       const existingScript = document.querySelector(

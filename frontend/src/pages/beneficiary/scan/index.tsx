@@ -6,7 +6,6 @@ import api from '@/api/axios';
 import PageShell from '@/components/page-shell';
 import Header from '@/components/header';
 import Button from '@/components/button/button';
-import { getCurrentPeriod } from '@/utils/period';
 import type { QrPayload, PaymentErrorCode } from '@/types/payment';
 
 // ---------------------------------------------------------------------------
