@@ -49,4 +49,11 @@ public class AuthException extends RuntimeException {
     public static AuthException invalidAccessToken() {
         return new AuthException(HttpStatus.BAD_REQUEST, "유효하지 않은 액세스 토큰입니다.", "INVALID_ACCESS_TOKEN");
     }
+    public static AuthException walletCreationFailed() {
+        return new AuthException(HttpStatus.INTERNAL_SERVER_ERROR, "지갑 생성에 실패했습니다.", "WALLET_CREATION_FAILED");
+    }
+
+    public static AuthException walletRoleAssignmentFailed() {
+        return new AuthException(HttpStatus.INTERNAL_SERVER_ERROR, "지갑 역할 부여에 실패했습니다.", "WALLET_ROLE_ASSIGNMENT_FAILED");
+    }
 }
