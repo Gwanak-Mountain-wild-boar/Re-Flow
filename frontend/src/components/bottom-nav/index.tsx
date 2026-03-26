@@ -18,7 +18,7 @@ interface NavItem {
 const NAV_CONFIG: Record<BottomNavRole, NavItem[]> = {
   DONOR: [
     { label: '홈', path: '/donor', icon: House },
-    { label: '기부 통계', path: '/donor?view=stats', icon: BarChart2 },
+    { label: '기부 내역', path: '/donor/history', icon: BarChart2 },
     { label: '설정', path: '/settings', icon: Settings },
   ],
   BENEFICIARY: [

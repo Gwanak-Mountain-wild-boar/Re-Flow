@@ -124,7 +124,7 @@ export function DonorDonationHistoryPage() {
                             marginTop: 4,
                           }}
                         >
-                          지역 코드 {item.regionCode}
+                          {item.regionName ?? `지역 코드 ${item.regionCode}`}
                         </p>
                         <p
                           style={{
