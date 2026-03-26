@@ -168,7 +168,7 @@ export function PaymentHistoryPage() {
               marginTop: 4,
             }}
           >
-            {totalTokenAmount.toLocaleString()} TOK
+            {totalTokenAmount.toLocaleString()} RFL
           </p>
           <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)', marginTop: 4 }}>
             {data ? `${data.totalElements.toLocaleString()}건 중 ${filteredItems.length}건 표시` : '내역을 조회 중입니다.'}
@@ -236,7 +236,7 @@ export function PaymentHistoryPage() {
                       flexShrink: 0,
                     }}
                   >
-                    -{item.tokenAmount.toLocaleString()} TOK
+                    -{item.tokenAmount.toLocaleString()} RFL
                   </p>
                 </div>
               </Card>

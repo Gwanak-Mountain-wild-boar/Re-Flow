@@ -81,7 +81,7 @@ export function ExchangeHistoryPage() {
               marginTop: 4,
             }}
           >
-            {totalTokenAmount.toLocaleString()} TOK
+            {totalTokenAmount.toLocaleString()} RFL
           </p>
           <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)', marginTop: 4 }}>
             {data ? `${data.page + 1} / ${totalPages} 페이지` : '내역을 조회 중입니다.'}
@@ -149,7 +149,7 @@ export function ExchangeHistoryPage() {
                       flexShrink: 0,
                     }}
                   >
-                    {item.tokenAmount.toLocaleString()} TOK
+                    {item.tokenAmount.toLocaleString()} RFL
                   </p>
                 </div>
               </Card>
