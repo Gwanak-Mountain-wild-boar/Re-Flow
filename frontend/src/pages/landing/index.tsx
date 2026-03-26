@@ -18,19 +18,19 @@ function StatCard({
   return (
     <div className="card-base flex flex-col items-center p-5">
       <p
-        className="mb-2 text-[10px] font-bold uppercase tracking-tighter"
+        className="mb-2 text-sm font-bold uppercase tracking-tighter"
         style={{ color: "var(--muted-foreground)" }}
       >
         {label}
       </p>
       <p
-        className="mb-1 text-lg font-black"
+        className="mb-1 text-2xl font-black"
         style={{ color: "var(--foreground)" }}
       >
         {value}
       </p>
       <p
-        className="text-[10px] font-bold"
+        className="text-sm font-bold"
         style={{ color: isUp ? "var(--primary)" : "var(--muted-foreground)" }}
       >
         {isUp ? "↑" : "↓"} {change}
