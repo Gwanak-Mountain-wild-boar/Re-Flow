@@ -10,7 +10,6 @@ import com.a103.backend.user.repository.UserRepository;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -64,7 +63,7 @@ public class BeneficiaryHistoryService {
                 .map(transaction -> new BeneficiaryHistoryItem(
                         transaction.getTransactionId(),
                         storeNames.getOrDefault(transaction.getReceiverId(), ""),
-                        toCashAmount(transaction.getTokenAmount()),
+                        toCashAmount(transaction.getTokenAmount().divide(BigDecimal.valueOf(1000))),
                         transaction.getCreatedAt()
                 ))
                 .toList();
