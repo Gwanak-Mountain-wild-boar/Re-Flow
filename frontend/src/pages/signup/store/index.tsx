@@ -336,7 +336,7 @@ export default function SignupStorePage() {
                   }}
                 >
                   {addressSearchError ||
-                    "제출 시 입력한 주소를 기반으로 regionCode를 자동 조회합니다."}
+                    "검색한 주소를 기반으로 우편번호가 자동 입력됩니다"}
                 </p>
               </div>
 
