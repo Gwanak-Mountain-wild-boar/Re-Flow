@@ -1,4 +1,5 @@
 import type { ChangeEvent, ReactNode } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
   ChevronDown,
   Heart,
@@ -214,7 +215,7 @@ export function SignupRoleCard({
               fontSize: "21px",
               fontWeight: "var(--weight-bold)",
               color: "var(--foreground)",
-              letterSpacing: "-0.03em", 
+              letterSpacing: "-0.03em",
               margin: 0,
             }}
           >
@@ -286,6 +287,21 @@ export function SignupSelectField({
   options,
   helperText,
 }: SignupSelectFieldProps) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const selected = options.find((o) => o.value === value);
+
   return (
     <div className="space-y-2.5">
       <label
@@ -297,29 +313,71 @@ export function SignupSelectField({
       >
         {label}
       </label>
-      <div className="relative">
-        <select
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          className={cn(
-            "input-base appearance-none rounded-[22px] px-4 pr-12 text-[15px]",
-            !value && "text-[var(--input-placeholder)]",
-          )}
+      <div className="relative" ref={ref}>
+        <button
+          type="button"
+          onClick={() => setOpen((prev) => !prev)}
+          className="input-base flex appearance-none items-center rounded-[22px] px-4 pr-12 text-[15px]"
+          style={{
+            color: selected ? "var(--foreground)" : "var(--input-placeholder)",
+            textAlign: "left",
+          }}
         >
-          <option value="" disabled>
-            {placeholder}
-          </option>
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
+          {selected ? selected.label : placeholder}
+        </button>
         <ChevronDown
           size={20}
-          className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2"
+          className={cn(
+            "pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 transition-transform duration-150",
+            open && "rotate-180",
+          )}
           style={{ color: "#8b96af" }}
         />
+        {open && (
+          <div
+            className="absolute left-0 right-0 top-[calc(100%+6px)] z-10 overflow-hidden rounded-[18px] border py-1"
+            style={{
+              background: "var(--card)",
+              borderColor: "var(--card-border)",
+              boxShadow: "var(--shadow-card-elevated)",
+            }}
+          >
+            {options.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => {
+                  onChange(option.value);
+                  setOpen(false);
+                }}
+                className="flex w-full items-center gap-2.5 rounded-[12px] px-4 py-3.5 text-left text-[15px] transition-colors hover:bg-[var(--primary-soft)] hover:text-[var(--primary)] active:bg-[var(--primary-soft)] active:text-[var(--primary)]"
+                style={{
+                  color:
+                    option.value === value
+                      ? "var(--primary)"
+                      : "var(--foreground)",
+                  fontWeight:
+                    option.value === value
+                      ? "var(--weight-semibold)"
+                      : "var(--weight-normal)",
+                  background:
+                    option.value === value
+                      ? "var(--primary-soft)"
+                      : "transparent",
+                }}
+              >
+                <span
+                  className="h-1.5 w-1.5 shrink-0 rounded-full transition-colors"
+                  style={{
+                    background:
+                      option.value === value ? "var(--primary)" : "transparent",
+                  }}
+                />
+                {option.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       {helperText ? (
         <p
