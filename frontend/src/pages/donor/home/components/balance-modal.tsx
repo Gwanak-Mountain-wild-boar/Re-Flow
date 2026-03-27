@@ -132,14 +132,15 @@ export function BalanceModal({ onClose, balanceRFL, balanceKRW }: BalanceModalPr
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end bg-black/50"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70"
       onClick={onClose}
     >
       <div
-        className="w-full max-h-[85vh] overflow-y-auto scrollbar-hide"
+        className="w-full max-w-[430px] max-h-[85vh] overflow-y-auto scrollbar-hide"
         style={{
           background: 'var(--card)',
-          borderRadius: 'var(--radius-xl) var(--radius-xl) 0 0',
+          borderRadius: '20px 20px 0 0',
+          paddingBottom: 'env(safe-area-inset-bottom)',
         }}
         onClick={(e) => e.stopPropagation()}
       >

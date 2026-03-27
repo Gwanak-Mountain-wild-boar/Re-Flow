@@ -34,6 +34,13 @@ function formatPeriod(value: string) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
+function formatPeriodDisplay(period: string): string {
+  const year = parseInt(period.slice(0, 4));
+  const month = parseInt(period.slice(4, 6));
+  const date = new Date(year, month - 2); // -1 해서 표시
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
 
   // TODO: API 연동 후 GET /region/sidos/{sido}/sigungus 로 교체
 function getRegionName(regionCode: number): string {
@@ -315,7 +322,7 @@ export function DonationDetailPage({ id }: DonationDetailPageProps) {
   const amountRFL = Number.isFinite(data.tokenAmount)
     ? data.tokenAmount.toLocaleString()
     : String(data.tokenAmount ?? '-');
-  const period = formatPeriod(data.createdAt);
+  const period = donationPeriod ? formatPeriodDisplay(donationPeriod) : formatPeriod(data.createdAt);
   
 
   return (
