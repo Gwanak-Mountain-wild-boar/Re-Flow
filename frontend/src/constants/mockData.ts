@@ -1,13 +1,7 @@
-import type { Donation, DonorStats, TokenFlowItem, RegionSummary } from '@/types/donor';
+import type { Donation, TokenFlowItem, RegionSummary } from '@/types/donor';
 import type { BeneficiaryStats, Payment } from '@/types/beneficiary';
 import type { MerchantStats, MerchantPayment } from '@/types/merchant';
 
-export const MOCK_DONOR_STATS: DonorStats = {
-  balanceRFL: 105.5,
-  totalRFL: 320.0,
-  issuedRFL: 320.0,
-  burnedRFL: 214.5,
-};
 
 export const MOCK_DONATIONS: Donation[] = [
   {

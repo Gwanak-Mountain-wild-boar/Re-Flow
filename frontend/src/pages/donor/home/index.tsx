@@ -7,7 +7,6 @@ import Header from '@/components/header';
 import Card from '@/components/card';
 import Button from '@/components/button/button';
 import BottomNav from '@/components/bottom-nav';
-import { MOCK_DONOR_STATS } from '@/constants/mockData';
 import { useWalletBalance } from '@/hooks/useWalletBalance';
 import { DonateModal } from './components/donate-modal';
 import { BalanceModal } from './components/balance-modal';
@@ -36,8 +35,6 @@ export default function DonorHomePage() {
   if (view === 'stats') return <DonorStatsPage />;
   if (view === 'month') return <MonthDonationsPage year={year} month={month} />;
   if (view === 'detail') return <DonationDetailPage id={id} />;
-
-  const stats = MOCK_DONOR_STATS;
 
   // -------------------------------------------------------------------------
   // 에러 상태
@@ -83,63 +80,42 @@ export default function DonorHomePage() {
 
       <div className="page-content flex flex-col gap-6" style={{ paddingBottom: 96 }}>
         {/* ---------------------------------------------------------------- */}
-        {/* 내 기부 통계 카드                                                 */}
+        {/* 잔액 카드                                                        */}
         {/* ---------------------------------------------------------------- */}
         <Card className="bg-primary-gradient shadow-primary">
-          {/* 상단: 3열 통계 */}
-          <div className="grid grid-cols-3 gap-1">
-            <div className="flex flex-col items-center gap-1">
-              <p
-                style={{ fontSize: 'var(--font-caption)', color: 'rgba(255, 255, 255, 0.7)' }}
-              >
-                발행
-              </p>
-              <p
-                style={{
-                  fontSize: 'var(--font-h3)',
-                  fontWeight: 'var(--weight-bold)',
-                  color: 'var(--foreground)',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {Math.round(stats.issuedRFL)} RFL
-              </p>
-            </div>
-            <div className="flex flex-col items-center gap-1">
-              <p
-                style={{ fontSize: 'var(--font-caption)', color: 'rgba(255, 255, 255, 0.7)' }}
-              >
-                사용 완료
-              </p>
-              <p
-                style={{
-                  fontSize: 'var(--font-h3)',
-                  fontWeight: 'var(--weight-bold)',
-                  color: 'var(--foreground)',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {Math.round(stats.burnedRFL)} RFL
-              </p>
-            </div>
-            <div className="flex flex-col items-center gap-1">
-              <p
-                style={{ fontSize: 'var(--font-caption)', color: 'rgba(255, 255, 255, 0.7)' }}
-              >
-                잔액
-              </p>
-              <p
-                style={{
-                  fontSize: 'var(--font-body)',
-                  fontWeight: 'var(--weight-bold)',
-                  color: 'var(--foreground)',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {walletData ? walletData.balanceRFL.toFixed(3) : '-'} RFL
-              </p>
-            </div>
-          </div>
+          <p
+            style={{
+              fontSize: 'var(--font-caption)',
+              color: 'rgba(255, 255, 255, 0.7)',
+              marginBottom: 6,
+            }}
+          >
+            현재 잔액
+          </p>
+          <p
+            className="text-right"
+            style={{
+              fontSize: 'var(--font-amount-large)',
+              fontWeight: 'var(--weight-bold)',
+              color: '#ffffff',
+              letterSpacing: '-0.02em',
+            }}
+          >
+            {walletData ? walletData.balanceRFL.toFixed(3) : '-'}{' '}
+            <span style={{ fontSize: 'var(--font-h2)', fontWeight: 'var(--weight-semibold)' }}>
+              RFL
+            </span>
+          </p>
+          <p
+            className="text-right"
+            style={{
+              fontSize: 'var(--font-caption)',
+              color: 'rgba(255, 255, 255, 0.6)',
+              marginTop: 4,
+            }}
+          >
+            ≈ {walletData ? walletData.balanceKRW.toLocaleString() : '-'}원
+          </p>
         </Card>
 
         {/* ---------------------------------------------------------------- */}

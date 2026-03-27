@@ -35,7 +35,6 @@ function formatPeriod(value: string) {
 }
 
 
-
   // TODO: API 연동 후 GET /region/sidos/{sido}/sigungus 로 교체
 function getRegionName(regionCode: number): string {
   const map: Record<number, string> = {
