@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
 import type { UserRole } from '@/types/user';
 
 interface AuthState {
@@ -17,28 +18,36 @@ interface AuthState {
   clearAuth: () => void;
 }
 
-export const useAuthStore = create<AuthState>((set) => ({
-  accessToken: null,
-  refreshToken: null,
-  userId: null,
-  isLogin: false,
-  role: null,
-
-  setAuth: ({ accessToken, refreshToken = null, userId = null, role = null }) =>
-    set({
-      accessToken,
-      refreshToken,
-      userId,
-      isLogin: true,
-      role,
-    }),
-
-  clearAuth: () =>
-    set({
+export const useAuthStore = create<AuthState>()(
+  persist(
+    (set) => ({
       accessToken: null,
       refreshToken: null,
       userId: null,
       isLogin: false,
       role: null,
+
+      setAuth: ({ accessToken, refreshToken = null, userId = null, role = null }) =>
+        set({
+          accessToken,
+          refreshToken,
+          userId,
+          isLogin: true,
+          role,
+        }),
+
+      clearAuth: () =>
+        set({
+          accessToken: null,
+          refreshToken: null,
+          userId: null,
+          isLogin: false,
+          role: null,
+        }),
     }),
-}));
+    {
+      name: 'auth-storage',
+      storage: createJSONStorage(() => sessionStorage),
+    }
+  )
+);
