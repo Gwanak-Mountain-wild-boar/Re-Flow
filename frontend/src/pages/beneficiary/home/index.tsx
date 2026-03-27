@@ -2,7 +2,6 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { QrCode, Receipt } from "lucide-react";
 import OnboardingContent from "@/components/onboarding-content";
 import PageShell from "@/components/page-shell";
-import Header from "@/components/header";
 import Card from "@/components/card";
 import Button from "@/components/button/button";
 import BottomNav from "@/components/bottom-nav";
@@ -28,7 +27,12 @@ export default function BeneficiaryHomePage() {
   if (isError) {
     return (
       <PageShell>
-        <Header title="홈" />
+        <header
+          className="sticky top-0 z-30 flex h-14 items-center justify-center px-4 backdrop-blur"
+          style={{ borderBottom: '1px solid var(--border)', background: 'rgba(247, 245, 242, 0.92)' }}
+        >
+          <img src="/ReFlow.png" alt="Re:Flow" style={{ height: 28, objectFit: 'contain' }} />
+        </header>
         <div
           className="flex flex-col items-center justify-center gap-4"
           style={{ padding: "80px 16px" }}
@@ -59,7 +63,12 @@ export default function BeneficiaryHomePage() {
   if (isLoading) {
     return (
       <PageShell>
-        <Header title="홈" />
+        <header
+          className="sticky top-0 z-30 flex h-14 items-center justify-center px-4 backdrop-blur"
+          style={{ borderBottom: '1px solid var(--border)', background: 'rgba(247, 245, 242, 0.92)' }}
+        >
+          <img src="/ReFlow.png" alt="Re:Flow" style={{ height: 28, objectFit: 'contain' }} />
+        </header>
         <div className="page-content flex flex-col gap-4">
           <div className="h-36 animate-pulse rounded-2xl bg-[var(--card)]" />
           <div className="h-14 animate-pulse rounded-2xl bg-[var(--card)]" />
@@ -73,7 +82,12 @@ export default function BeneficiaryHomePage() {
   // -------------------------------------------------------------------------
   return (
     <PageShell>
-      <Header title="홈" />
+      <header
+        className="sticky top-0 z-30 flex h-14 items-center justify-center px-4 backdrop-blur"
+        style={{ borderBottom: '1px solid var(--border)', background: 'rgba(247, 245, 242, 0.92)' }}
+      >
+        <img src="/ReFlow.png" alt="Re:Flow" style={{ height: 28, objectFit: 'contain' }} />
+      </header>
 
       <div
         className="page-content flex flex-col gap-6"
