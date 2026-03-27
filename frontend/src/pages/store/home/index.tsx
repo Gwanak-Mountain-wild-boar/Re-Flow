@@ -24,7 +24,7 @@ export default function MerchantHomePage() {
   if (isError) {
     return (
       <PageShell>
-        <Header title="대시보드" />
+        <Header title="홈" />
         <div
           className="flex flex-col items-center justify-center gap-4"
           style={{ padding: "80px 16px" }}
@@ -55,7 +55,7 @@ export default function MerchantHomePage() {
   if (isLoading) {
     return (
       <PageShell>
-        <Header title="대시보드" />
+        <Header title="홈" />
         <div className="page-content flex flex-col gap-4">
           <div className="h-36 animate-pulse rounded-2xl bg-[var(--card)]" />
           <div className="h-14 animate-pulse rounded-2xl bg-[var(--card)]" />
@@ -70,7 +70,7 @@ export default function MerchantHomePage() {
   // -------------------------------------------------------------------------
   return (
     <PageShell>
-      <Header title="대시보드" />
+      <Header title="홈" />
 
       <div
         className="page-content flex flex-col gap-6"
