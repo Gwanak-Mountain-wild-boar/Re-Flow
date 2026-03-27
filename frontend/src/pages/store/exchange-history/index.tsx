@@ -53,25 +53,25 @@ export function ExchangeHistoryPage() {
   const canGoNext = !!data && page + 1 < totalPages;
   const totalTokenAmount = items.reduce((sum, item) => sum + item.tokenAmount, 0);
   const errorMessage =
-    error instanceof Error ? error.message : '환급 내역 목록을 불러오지 못했습니다.';
+    error instanceof Error ? error.message : '정산 내역 목록을 불러오지 못했습니다.';
 
   return (
     <PageShell>
-      <Header title="환급 내역" onBack={() => navigate(-1)} />
+      <Header title="정산 내역" onBack={() => navigate(-1)} />
 
       <div className="page-content flex flex-col gap-4">
         <Card>
           <div className="flex items-center gap-2">
             <Info size={16} style={{ color: 'var(--primary)', flexShrink: 0 }} />
             <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>
-              정산 완료된 환급 내역을 최신순으로 확인할 수 있습니다.
+              정산 완료된 정산 내역을 최신순으로 확인할 수 있습니다.
             </p>
           </div>
         </Card>
 
         <Card>
           <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>
-            현재 페이지 환급 합계
+            현재 페이지 정산 합계
           </p>
           <p
             style={{
@@ -93,7 +93,7 @@ export function ExchangeHistoryPage() {
             className="py-10 text-center"
             style={{ fontSize: 'var(--font-body)', color: 'var(--muted-foreground)' }}
           >
-            환급 내역 목록을 불러오는 중입니다.
+            정산 내역 목록을 불러오는 중입니다.
           </p>
         ) : isError ? (
           <Card>
@@ -104,7 +104,7 @@ export function ExchangeHistoryPage() {
             className="py-10 text-center"
             style={{ fontSize: 'var(--font-body)', color: 'var(--muted-foreground)' }}
           >
-            조회된 환급 내역이 없습니다.
+            조회된 정산 내역이 없습니다.
           </p>
         ) : (
           <div className="flex flex-col gap-3">
@@ -119,16 +119,7 @@ export function ExchangeHistoryPage() {
                         color: 'var(--foreground)',
                       }}
                     >
-                      {formatPeriod(item.period)} 환급
-                    </p>
-                    <p
-                      style={{
-                        fontSize: 'var(--font-caption)',
-                        color: 'var(--muted-foreground)',
-                        marginTop: 4,
-                      }}
-                    >
-                      {formatDateTime(item.createdAt)}
+                      {formatPeriod(item.period)} 정산
                     </p>
                     <p
                       style={{

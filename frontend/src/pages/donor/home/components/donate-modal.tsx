@@ -149,13 +149,13 @@ export function DonateModal({ onClose }: DonateModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/85"
       onClick={onClose}
     >
       <div
         className="w-full max-w-[430px] max-h-[85vh] overflow-y-auto scrollbar-hide"
         style={{
-          background: 'var(--card)',
+          background: 'var(--color-background-primary, #ffffff)',
           borderRadius: '20px 20px 0 0',
           paddingBottom: 'env(safe-area-inset-bottom)',
         }}

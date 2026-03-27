@@ -142,7 +142,7 @@ export default function MerchantHomePage() {
             }}
           />
 
-          {/* 오늘 수취 / 이번달 수취 2열 */}
+          {/* 오늘의 매출 / 이달의 매출 2열 */}
           <div className="grid grid-cols-2 gap-2">
             <div className="flex flex-col items-center gap-1">
               <p
@@ -151,7 +151,7 @@ export default function MerchantHomePage() {
                   color: "rgba(255, 255, 255, 0.7)",
                 }}
               >
-                오늘 수취
+                오늘의 매출
               </p>
               <p
                 style={{
@@ -170,7 +170,7 @@ export default function MerchantHomePage() {
                   color: "rgba(255, 255, 255, 0.7)",
                 }}
               >
-                이번달 수취
+                이달의 매출
               </p>
               <p
                 style={{
@@ -215,7 +215,7 @@ export default function MerchantHomePage() {
           fullWidth
           onClick={() => navigate("/store/payment-history")}
         >
-          결제 내역 조회
+          매출 내역 조회
         </Button>
 
         {/* ---------------------------------------------------------------- */}

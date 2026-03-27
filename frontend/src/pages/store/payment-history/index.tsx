@@ -115,11 +115,11 @@ export function PaymentHistoryPage() {
 
   const totalTokenAmount = filteredItems.reduce((sum, item) => sum + item.tokenAmount, 0);
   const errorMessage =
-    error instanceof Error ? error.message : '결제 내역 목록을 불러오지 못했습니다.';
+    error instanceof Error ? error.message : '매출 내역 목록을 불러오지 못했습니다.';
 
   return (
     <PageShell>
-      <Header title="결제 내역" onBack={() => navigate(-1)} />
+      <Header title="매출 내역" onBack={() => navigate(-1)} />
 
       <div className="page-content flex flex-col gap-4">
         <div className="flex flex-col gap-3">
@@ -154,7 +154,7 @@ export function PaymentHistoryPage() {
 
         <Card>
           <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>
-            현재 페이지 결제 합계
+            현재 페이지 매출 합계
           </p>
           <p
             style={{
@@ -176,7 +176,7 @@ export function PaymentHistoryPage() {
             className="py-10 text-center"
             style={{ fontSize: 'var(--font-body)', color: 'var(--muted-foreground)' }}
           >
-            결제 내역 목록을 불러오는 중입니다.
+            매출 내역 목록을 불러오는 중입니다.
           </p>
         ) : isError ? (
           <Card>
@@ -187,7 +187,7 @@ export function PaymentHistoryPage() {
             className="py-10 text-center"
             style={{ fontSize: 'var(--font-body)', color: 'var(--muted-foreground)' }}
           >
-            조회된 결제 내역이 없습니다.
+            조회된 매출 내역이 없습니다.
           </p>
         ) : (
           <div className="flex flex-col gap-3">
@@ -202,7 +202,7 @@ export function PaymentHistoryPage() {
                         color: 'var(--foreground)',
                       }}
                     >
-                      결제 내역
+                      매출 내역
                     </p>
                     <p
                       style={{
