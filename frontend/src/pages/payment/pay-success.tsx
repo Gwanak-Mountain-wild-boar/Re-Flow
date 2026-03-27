@@ -22,8 +22,8 @@ export default function PaySuccessPage() {
     storeName?: string;
   };
 
-  const amountRFL = amount ? (amount / 1000).toFixed(3) : '-';
-  const amountKRW = amount ? amount.toLocaleString() : '-';
+  const amountRFL = amount ? amount.toFixed(3) : '-';
+  const amountKRW = amount ? (amount * 1000).toLocaleString() : '-';
 
   // 3초 카운트다운 후 자동 이동
   useEffect(() => {
