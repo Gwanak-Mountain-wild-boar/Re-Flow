@@ -121,47 +121,7 @@ export default function LoginPage() {
 
         <main className="mx-auto min-h-[calc(100vh-56px)] max-w-[430px] px-7 pb-16 pt-10">
           <div className="flex flex-col items-center">
-            <div
-              className="flex h-[138px] w-[138px] items-center justify-center rounded-[28px]"
-              style={{
-                background:
-                  'radial-gradient(circle at 50% 24%, rgba(227, 244, 255, 0.96) 0%, rgba(245, 232, 239, 0.94) 54%, rgba(243, 220, 205, 0.72) 100%)',
-                boxShadow: '0 18px 34px rgba(214, 147, 187, 0.16)',
-              }}
-            >
-              <div className="text-center">
-                <div
-                  style={{
-                    fontSize: '42px',
-                    lineHeight: 1,
-                    marginBottom: 10,
-                  }}
-                >
-                  🐰
-                </div>
-                <div
-                  style={{
-                    fontSize: '29px',
-                    fontWeight: 'var(--weight-bold)',
-                    letterSpacing: '-0.04em',
-                  }}
-                  className="text-gradient"
-                >
-                  Re:Flow
-                </div>
-                <p
-                  style={{
-                    margin: '4px 0 0',
-                    fontSize: '9px',
-                    color: '#64708d',
-                    fontWeight: 'var(--weight-semibold)',
-                    letterSpacing: '0.08em',
-                  }}
-                >
-                  BLOCKCHAIN SERVICE
-                </p>
-              </div>
-            </div>
+            <img src="/ReFlow.png" alt="Re:Flow" style={{ height: 80, objectFit: 'contain' }} />
           </div>
 
           <form className="mt-16 flex flex-col gap-10" onSubmit={handleSubmit}>

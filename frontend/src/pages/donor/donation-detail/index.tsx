@@ -34,6 +34,13 @@ function formatPeriod(value: string) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
+function formatPeriodDisplay(period: string): string {
+  const year = parseInt(period.slice(0, 4));
+  const month = parseInt(period.slice(4, 6));
+  const date = new Date(year, month - 2); // -1 해서 표시
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
 
   // TODO: API 연동 후 GET /region/sidos/{sido}/sigungus 로 교체
 function getRegionName(regionCode: number): string {
@@ -129,7 +136,7 @@ function TokenFlowCard({ item }: { item: TokenFlowItem }) {
             {item.amount.toLocaleString()}원
           </p>
           <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>
-            {item.tokenAmount !== undefined ? `${item.tokenAmount} 토큰` : ''}
+            {item.tokenAmount !== undefined ? `${item.tokenAmount} RFL` : ''}
           </p>
         </div>
       </div>
@@ -183,9 +190,9 @@ function TokenFlowCard({ item }: { item: TokenFlowItem }) {
                   label="금액"
                   value={
                     verifyResult.amount !== undefined
-                      ? String(verifyResult.amount)
+                      ? `${(verifyResult.amount / 1000).toFixed(3)} RFL`
                       : item.amount !== undefined
-                      ? `${item.amount}`
+                      ? `${(item.amount / 1000).toFixed(3)} RFL`
                       : undefined
                   }
                 />
@@ -315,7 +322,7 @@ export function DonationDetailPage({ id }: DonationDetailPageProps) {
   const amountRFL = Number.isFinite(data.tokenAmount)
     ? data.tokenAmount.toLocaleString()
     : String(data.tokenAmount ?? '-');
-  const period = formatPeriod(data.createdAt);
+  const period = donationPeriod ? formatPeriodDisplay(donationPeriod) : formatPeriod(data.createdAt);
   
 
   return (
