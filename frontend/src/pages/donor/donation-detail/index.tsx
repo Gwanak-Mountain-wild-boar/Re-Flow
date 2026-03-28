@@ -136,7 +136,7 @@ function TokenFlowCard({ item }: { item: TokenFlowItem }) {
             {item.amount.toLocaleString()}원
           </p>
           <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>
-            {item.tokenAmount !== undefined ? `${(item.tokenAmount / 1000).toFixed(3)} RFL` : ''}
+            {item.tokenAmount !== undefined ? `${item.tokenAmount} RFL` : ''}
           </p>
         </div>
       </div>
