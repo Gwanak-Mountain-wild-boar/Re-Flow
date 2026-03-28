@@ -153,6 +153,7 @@ a {
   background: var(--card);
   box-shadow: var(--shadow-card);
   backdrop-filter: blur(16px);
+  outline: none;
 }
 
 .card-interactive {
@@ -303,4 +304,15 @@ a {
 
 .shadow-primary {
   box-shadow: var(--shadow-primary);
+}
+
+.recharts-wrapper,
+.recharts-wrapper svg,
+.recharts-surface {
+  outline: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
+
+.recharts-wrapper *:focus {
+  outline: none !important;
 }

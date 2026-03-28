@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { DollarSign, Heart, CircleDollarSign, TrendingUp } from "lucide-react";
 import {
   AreaChart,
@@ -366,6 +366,16 @@ export default function OnboardingContent() {
     setSelectedDistrict(Object.keys(REGION_DATA[value].districts)[0]);
   };
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      document.querySelectorAll('.recharts-wrapper, .recharts-wrapper svg, .recharts-surface').forEach((el) => {
+        (el as HTMLElement).setAttribute('tabindex', '-1');
+        (el as HTMLElement).style.outline = 'none';
+      });
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [chartData, activeTab]);
+
   return (
     <div className="flex flex-col gap-7">
       <Card className="rounded-[30px] px-5 py-6 sm:px-8 sm:py-8">
@@ -536,7 +546,9 @@ export default function OnboardingContent() {
           <ResponsiveContainer width="100%" height={250}>
             <AreaChart
               data={chartData}
-              margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+              margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
+              style={{ outline: 'none', WebkitTapHighlightColor: 'transparent' }}
+              tabIndex={-1}
             >
               <defs>
                 <linearGradient id="colorValue" x1="0" y1="0" x2="0" y2="1">
@@ -550,7 +562,13 @@ export default function OnboardingContent() {
                 tickLine={false}
                 tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
               />
-              <YAxis hide />
+              <YAxis
+                width={40}
+                tickLine={false}
+                axisLine={false}
+                tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
+                tickFormatter={(v) => v === 0 ? '' : String(v)}
+              />
 
               <Tooltip
                 content={<CustomTooltip activeTab={activeTab} />}
