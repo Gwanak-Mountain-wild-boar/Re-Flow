@@ -34,6 +34,7 @@ export default function StoreQrPage() {
   // ---------------------------------------------------------------------------
   const handleGenerateQr = async () => {
     if (amountKRW <= 0 || isCreating) return;
+    if (paymentData && !isExpired) return;
     setIsCreating(true);
     setPaymentData(null);
     setIsExpired(false);
@@ -220,7 +221,7 @@ export default function StoreQrPage() {
                     marginTop: 4,
                   }}
                 >
-                  ≈ {(amountKRW* 1000).toFixed(3)}원
+                  ≈ {Math.floor(amountKRW * 1000).toLocaleString()}원
                 </p>
               </div>
 
