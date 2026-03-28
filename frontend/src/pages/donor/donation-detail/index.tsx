@@ -136,7 +136,7 @@ function TokenFlowCard({ item }: { item: TokenFlowItem }) {
             {item.amount.toLocaleString()}원
           </p>
           <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>
-            {item.tokenAmount !== undefined ? `${item.tokenAmount} 토큰` : ''}
+            {item.tokenAmount !== undefined ? `${(item.tokenAmount / 1000).toFixed(3)} RFL` : ''}
           </p>
         </div>
       </div>
@@ -190,9 +190,9 @@ function TokenFlowCard({ item }: { item: TokenFlowItem }) {
                   label="금액"
                   value={
                     verifyResult.amount !== undefined
-                      ? String(verifyResult.amount)
+                      ? `${(verifyResult.amount / 1000).toFixed(3)} RFL`
                       : item.amount !== undefined
-                      ? `${item.amount}`
+                      ? `${(item.amount / 1000).toFixed(3)} RFL`
                       : undefined
                   }
                 />
