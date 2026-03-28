@@ -123,7 +123,7 @@ export function PaymentHistoryPage() {
 
   return (
     <PageShell>
-      <Header title="토큰 입출금 내역" onBack={() => navigate(-1)} />
+      <Header title="결제 내역" onBack={() => navigate(-1)} />
 
       <div className="page-content flex flex-col gap-4">
         <div className="flex flex-col gap-3">
@@ -180,7 +180,7 @@ export function PaymentHistoryPage() {
             className="py-10 text-center"
             style={{ fontSize: 'var(--font-body)', color: 'var(--muted-foreground)' }}
           >
-            토큰 입출금 목록을 불러오는 중입니다.
+            결제 내역 목록을 불러오는 중입니다.
           </p>
         ) : isError ? (
           <Card>
@@ -191,7 +191,7 @@ export function PaymentHistoryPage() {
             className="py-10 text-center"
             style={{ fontSize: 'var(--font-body)', color: 'var(--muted-foreground)' }}
           >
-            조회된 토큰 입출금 내역이 없습니다.
+            조회된 결제 내역이 없습니다.
           </p>
         ) : (
           <div className="flex flex-col gap-3">

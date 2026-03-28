@@ -1,7 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import OnboardingContent from "@/components/onboarding-content";
 import PageShell from "@/components/page-shell";
-import Header from "@/components/header";
 import Card from "@/components/card";
 import Button from "@/components/button/button";
 import BottomNav from "@/components/bottom-nav";
@@ -24,7 +23,12 @@ export default function MerchantHomePage() {
   if (isError) {
     return (
       <PageShell>
-        <Header title="대시보드" />
+        <header
+          className="sticky top-0 z-30 flex h-14 items-center justify-center px-4 backdrop-blur"
+          style={{ borderBottom: '1px solid var(--border)', background: 'rgba(247, 245, 242, 0.92)' }}
+        >
+          <img src="/ReFlow.png" alt="Re:Flow" style={{ height: 28, objectFit: 'contain' }} />
+        </header>
         <div
           className="flex flex-col items-center justify-center gap-4"
           style={{ padding: "80px 16px" }}
@@ -55,7 +59,12 @@ export default function MerchantHomePage() {
   if (isLoading) {
     return (
       <PageShell>
-        <Header title="대시보드" />
+        <header
+          className="sticky top-0 z-30 flex h-14 items-center justify-center px-4 backdrop-blur"
+          style={{ borderBottom: '1px solid var(--border)', background: 'rgba(247, 245, 242, 0.92)' }}
+        >
+          <img src="/ReFlow.png" alt="Re:Flow" style={{ height: 28, objectFit: 'contain' }} />
+        </header>
         <div className="page-content flex flex-col gap-4">
           <div className="h-36 animate-pulse rounded-2xl bg-[var(--card)]" />
           <div className="h-14 animate-pulse rounded-2xl bg-[var(--card)]" />
@@ -70,7 +79,12 @@ export default function MerchantHomePage() {
   // -------------------------------------------------------------------------
   return (
     <PageShell>
-      <Header title="대시보드" />
+      <header
+        className="sticky top-0 z-30 flex h-14 items-center justify-center px-4 backdrop-blur"
+        style={{ borderBottom: '1px solid var(--border)', background: 'rgba(247, 245, 242, 0.92)' }}
+      >
+        <img src="/ReFlow.png" alt="Re:Flow" style={{ height: 28, objectFit: 'contain' }} />
+      </header>
 
       <div
         className="page-content flex flex-col gap-6"
@@ -128,7 +142,7 @@ export default function MerchantHomePage() {
             }}
           />
 
-          {/* 오늘 수취 / 이번달 수취 2열 */}
+          {/* 오늘의 매출 / 이달의 매출 2열 */}
           <div className="grid grid-cols-2 gap-2">
             <div className="flex flex-col items-center gap-1">
               <p
@@ -137,7 +151,7 @@ export default function MerchantHomePage() {
                   color: "rgba(255, 255, 255, 0.7)",
                 }}
               >
-                오늘 수취
+                오늘의 매출
               </p>
               <p
                 style={{
@@ -156,7 +170,7 @@ export default function MerchantHomePage() {
                   color: "rgba(255, 255, 255, 0.7)",
                 }}
               >
-                이번달 수취
+                이달의 매출
               </p>
               <p
                 style={{
@@ -201,7 +215,7 @@ export default function MerchantHomePage() {
           fullWidth
           onClick={() => navigate("/store/payment-history")}
         >
-          결제 내역 조회
+          매출 내역 조회
         </Button>
 
         {/* ---------------------------------------------------------------- */}

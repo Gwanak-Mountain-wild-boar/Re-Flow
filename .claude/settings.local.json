@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run:*)",
+      "Bash(npm install:*)",
+      "Bash(dir /s /b C:UsersSSAFYDesktop103tempS14P21A103frontendsrc*.tsx C:UsersSSAFYDesktop103tempS14P21A103frontendsrc*.ts)",
+      "Bash(npx tsc:*)",
+      "Bash(find C:UsersSSAFYDesktop103tempS14P21A103frontendsrc -name *.ts -o -name *.tsx)"
+    ]
+  }
+}

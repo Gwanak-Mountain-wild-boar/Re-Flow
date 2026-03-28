@@ -35,7 +35,7 @@ const NAV_CONFIG: Record<BottomNavRole, NavItem[]> = {
     { label: '설정', path: '/settings', icon: Settings },
   ],
   STORE: [
-    { label: '대시보드', path: '/store', icon: House },
+    { label: '홈', path: '/store', icon: House },
     { label: '정산 내역', path: '/store/exchange-history', icon: Wallet },
     { label: '설정', path: '/settings', icon: Settings },
   ],
