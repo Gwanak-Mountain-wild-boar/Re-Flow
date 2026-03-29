@@ -115,16 +115,20 @@ export function ExchangeHistoryPage() {
                     </p>
                   </div>
 
-                  <p
-                    style={{
-                      fontSize: 'var(--font-h3)',
-                      fontWeight: 'var(--weight-bold)',
-                      color: 'var(--foreground)',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {item.tokenAmount.toLocaleString()} RFL
-                  </p>
+                  <div className="flex flex-col items-end" style={{ flexShrink: 0 }}>
+                    <p
+                      style={{
+                        fontSize: 'var(--font-h3)',
+                        fontWeight: 'var(--weight-bold)',
+                        color: 'var(--foreground)',
+                      }}
+                    >
+                      {item.tokenAmount.toLocaleString()} RFL
+                    </p>
+                    <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)', marginTop: 2 }}>
+                      ≈ {(item.tokenAmount * 1000).toLocaleString()}원
+                    </p>
+                  </div>
                 </div>
               </Card>
             ))}

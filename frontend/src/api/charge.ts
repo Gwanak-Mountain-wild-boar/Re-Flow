@@ -18,7 +18,7 @@ export async function postCharge(amount: number): Promise<ChargeResponse> {
   const { userId } = useAuthStore.getState();
   const idempotencyKey = crypto.randomUUID();
 
-  const res = await api.post<ChargeResponse>(
+  const res = await api.post<{ status: number; message: string; data: ChargeResponse }>(
     '/api/charge',
     {
       accountId: userId,
@@ -29,5 +29,5 @@ export async function postCharge(amount: number): Promise<ChargeResponse> {
       headers: { 'Idempotency-Key': idempotencyKey },
     },
   );
-  return res.data;
+  return res.data.data;
 }
