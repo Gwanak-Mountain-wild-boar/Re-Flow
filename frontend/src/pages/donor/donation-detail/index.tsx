@@ -37,7 +37,7 @@ function formatPeriod(value: string) {
 function formatPeriodDisplay(period: string): string {
   const year = parseInt(period.slice(0, 4));
   const month = parseInt(period.slice(4, 6));
-  const date = new Date(year, month - 2); // -1 해서 표시
+  const date = new Date(year, month - 1); // -1 해서 표시
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
