@@ -213,27 +213,13 @@ export default function OnboardingPage() {
         }}
       >
         <div className="mx-auto flex max-w-[430px] items-center justify-between px-5 py-4">
-          <div
-            className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl pointer-events-none"
-            style={{
-              background:
-                "radial-gradient(circle at 30% 30%, rgba(255,255,255,0.95) 0%, rgba(232,211,228,0.9) 58%, rgba(214,147,187,0.58) 100%)",
-              boxShadow: "0 8px 18px rgba(214, 147, 187, 0.16)",
-            }}
+          <img
+            src="/ReFlow.png"
+            alt="Re:Flow"
+            className="pointer-events-none"
+            style={{ height: 48, width: 48, objectFit: 'contain', borderRadius: 16 }}
             aria-label="Re:Flow logo"
-          >
-            <span
-              className="text-[11px] font-bold tracking-[-0.03em]"
-              style={{
-                background:
-                  "linear-gradient(90deg, var(--primary) 0%, var(--primary-strong) 100%)",
-                WebkitBackgroundClip: "text",
-                WebkitTextFillColor: "transparent",
-              }}
-            >
-              Re:Flow
-            </span>
-          </div>
+          />
           <button
             type="button"
             onClick={() => navigate(ROUTES.LOGIN)}
