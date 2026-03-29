@@ -10,23 +10,6 @@ import { getStoreExchangeHistory } from '@/api/store';
 
 const PAGE_SIZE = 10;
 
-function formatDateTime(value: string) {
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-
-  return new Intl.DateTimeFormat('ko-KR', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(date);
-}
-
 function formatPeriod(period: string) {
   if (!/^\d{6}$/.test(period)) {
     return period;

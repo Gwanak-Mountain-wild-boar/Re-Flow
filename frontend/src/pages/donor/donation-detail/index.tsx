@@ -190,9 +190,9 @@ function TokenFlowCard({ item }: { item: TokenFlowItem }) {
                   label="금액"
                   value={
                     verifyResult.amount !== undefined
-                      ? `${(verifyResult.amount / 1000).toFixed(3)} RFL`
+                      ? `${(Number(verifyResult.amount) / 1000).toFixed(3)} RFL`
                       : item.amount !== undefined
-                      ? `${(item.amount / 1000).toFixed(3)} RFL`
+                      ? `${(Number(item.amount) / 1000).toFixed(3)} RFL`
                       : undefined
                   }
                 />
