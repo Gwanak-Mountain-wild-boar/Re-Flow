@@ -339,9 +339,33 @@ public class BlockchainManagerService {
      */
     public BlockchainTxResponse confirmRegionDonationBatch(List<Long> donationIds) throws Exception {
         log.info("지역 기부 일괄 확정 - {} 건", donationIds.size());
-        List<Uint256> idList = donationIds.stream()
-                .map(id -> new Uint256(BigInteger.valueOf(id)))
-                .toList();
+        // Filter out invalid ids (null or <= 0) — demo flow may produce -1 when parsing fails
+        List<Long> validIds = new ArrayList<>();
+        for (Long id : donationIds) {
+            if (id == null) {
+                log.warn("confirmRegionDonationBatch: skipping null donationId");
+                continue;
+            }
+            if (id <= 0) {
+                log.warn("confirmRegionDonationBatch: skipping invalid donationId={}", id);
+                continue;
+            }
+            validIds.add(id);
+        }
+        if (validIds.isEmpty()) {
+            log.info("confirmRegionDonationBatch: no valid donationIds to confirm — skipping");
+            return BlockchainTxResponse.success(null);
+        }
+
+        List<Uint256> idList = new ArrayList<>();
+        for (Long id : validIds) {
+            try {
+                idList.add(new Uint256(BigInteger.valueOf(id)));
+            } catch (RuntimeException e) {
+                log.error("confirmRegionDonationBatch: failed to construct Uint256 for id={} -> {}", id, e.toString());
+                throw e;
+            }
+        }
         Function function = new Function(
                 "confirmRegionDonationBatch",
                 Collections.singletonList(new org.web3j.abi.datatypes.DynamicArray<>(Uint256.class, idList)),

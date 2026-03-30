@@ -416,8 +416,13 @@ public class DemoDataInitializer implements ApplicationRunner {
     // ─────────────────────────────────────────────────────────────────
     private SettlementTxResponse settleStore(String storeAddr, BigInteger amount) throws Exception {
         RequestSettlementResponse req = blockchainManagerService.requestSettlement(storeAddr, amount);
-        blockchainManagerService.approveSettlement(req.getSettlementId());
-        return blockchainManagerService.paySettlement(req.getSettlementId());
+        long settlementId = req.getSettlementId();
+        if (settlementId <= 0) {
+            log.warn("settleStore: requestSettlement returned invalid settlementId={} for merchant={}", settlementId, storeAddr);
+            return new SettlementTxResponse(-1L, storeAddr, amount.longValue(), null);
+        }
+        blockchainManagerService.approveSettlement(settlementId);
+        return blockchainManagerService.paySettlement(settlementId);
     }
 
     // ─────────────────────────────────────────────────────────────────
