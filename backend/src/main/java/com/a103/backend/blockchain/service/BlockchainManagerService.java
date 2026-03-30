@@ -18,6 +18,7 @@ import org.web3j.protocol.Web3j;
 import org.web3j.protocol.core.DefaultBlockParameterName;
 import org.web3j.protocol.core.methods.request.Transaction;
 import org.web3j.protocol.core.methods.response.EthCall;
+import org.web3j.protocol.core.methods.response.EthEstimateGas;
 import org.web3j.protocol.core.methods.response.EthSendTransaction;
 import org.web3j.tx.RawTransactionManager;
 import org.web3j.tx.TransactionManager;
@@ -83,54 +84,63 @@ public class BlockchainManagerService {
      */
     private String sendTransactionWithCredentials(String contractAddress, Function function, TransactionManager manager) throws Exception {
         String encodedFunction = FunctionEncoder.encode(function);
-        BigInteger gasPrice;
-        BigInteger gasLimit;
+    
+        // 1. Gas Price 동적 조회 (고정값 대신 네트워크 시세 반영)
+        BigInteger gasPrice = web3j.ethGasPrice().send().getGasPrice();
+        // 네트워크 상황에 따라 1.1배 정도 높여주면 'underpriced' 에러를 방지할 수 있습니다.
+        gasPrice = gasPrice.multiply(BigInteger.valueOf(11)).divide(BigInteger.valueOf(10));
+        
+        // 1) Gas price: try network suggestion, add small buffer to avoid 'replacement underpriced'
         try {
-            if (configuredGasPrice != null && !configuredGasPrice.isBlank()) {
+            gasPrice = web3j.ethGasPrice().send().getGasPrice();
+            gasPrice = gasPrice.multiply(BigInteger.valueOf(11)).divide(BigInteger.valueOf(10)); // *1.1
+        } catch (Exception e) {
+            try {
                 gasPrice = new BigInteger(configuredGasPrice);
-            } else {
+            } catch (Exception ex) {
                 gasPrice = new DefaultGasProvider().getGasPrice();
             }
-        } catch (NumberFormatException e) {
-            log.warn("Invalid blockchain.gas-price='{}'. Falling back to DefaultGasProvider.", configuredGasPrice);
-            gasPrice = new DefaultGasProvider().getGasPrice();
         }
 
+        // 2) Gas limit: estimate then add safety margin
+        BigInteger gasLimit;
         try {
-            if (configuredGasLimit != null && !configuredGasLimit.isBlank()) {
+            Transaction ethCallTx = Transaction.createEthCallTransaction(
+                    credentials.getAddress(), contractAddress, encodedFunction);
+            EthEstimateGas estimate = web3j.ethEstimateGas(ethCallTx).send();
+            if (estimate.hasError() || estimate.getAmountUsed() == null) {
                 gasLimit = new BigInteger(configuredGasLimit);
             } else {
+                gasLimit = estimate.getAmountUsed().multiply(BigInteger.valueOf(12)).divide(BigInteger.valueOf(10)); // *1.2
+            }
+        } catch (Exception e) {
+            try {
+                gasLimit = new BigInteger(configuredGasLimit);
+            } catch (Exception ex) {
                 gasLimit = new DefaultGasProvider().getGasLimit();
             }
-        } catch (NumberFormatException e) {
-            log.warn("Invalid blockchain.gas-limit='{}'. Falling back to DefaultGasProvider.", configuredGasLimit);
-            gasLimit = new DefaultGasProvider().getGasLimit();
         }
 
         log.info("Sending tx with gasPrice={} wei, gasLimit={}", gasPrice, gasLimit);
 
-        EthSendTransaction response = manager.sendTransaction(
-                gasPrice, gasLimit, contractAddress, encodedFunction, BigInteger.ZERO);
-
+        EthSendTransaction response = manager.sendTransaction(gasPrice, gasLimit, contractAddress, encodedFunction, BigInteger.ZERO);
         if (response.hasError()) {
-            throw new RuntimeException(response.getError().getMessage());
+            throw new RuntimeException("RPC Error: " + response.getError().getMessage());
         }
-        return response.getTransactionHash();
+
+        String txHash = response.getTransactionHash();
+        // Wait for inclusion to avoid queued-cost accumulation
+        waitForReceipt(txHash);
+        return txHash;
     }
 
-    /**
-     * 상태를 변경하지 않고 블록체인에서 데이터를 무료로 읽어옵니다.
-     */
     private List<Type<?>> callSmartContract(String contractAddress, Function function) throws Exception {
         String encodedFunction = FunctionEncoder.encode(function);
-        Transaction transaction = Transaction.createEthCallTransaction(
-                credentials.getAddress(), contractAddress, encodedFunction);
-
+        Transaction transaction = Transaction.createEthCallTransaction(credentials.getAddress(), contractAddress, encodedFunction);
         EthCall response = web3j.ethCall(transaction, DefaultBlockParameterName.LATEST).send();
         if (response.hasError()) {
             throw new RuntimeException("EthCall Error: " + response.getError().getMessage());
         }
-        
         @SuppressWarnings("unchecked")
         List<Type<?>> decoded = (List<Type<?>>) (List<?>) FunctionReturnDecoder.decode(response.getValue(), function.getOutputParameters());
         return decoded;
