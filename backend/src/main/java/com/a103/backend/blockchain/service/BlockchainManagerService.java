@@ -9,6 +9,7 @@ import org.web3j.abi.FunctionEncoder;
 import org.web3j.abi.FunctionReturnDecoder;
 import org.web3j.abi.TypeReference;
 import org.web3j.abi.datatypes.Address;
+import org.web3j.abi.datatypes.DynamicArray;
 import org.web3j.abi.datatypes.Function;
 import org.web3j.abi.datatypes.Type;
 import org.web3j.abi.datatypes.generated.Uint256;
@@ -339,14 +340,19 @@ public class BlockchainManagerService {
      */
     public BlockchainTxResponse confirmRegionDonationBatch(List<Long> donationIds) throws Exception {
         log.info("지역 기부 일괄 확정 - {} 건", donationIds.size());
+        
+        // 명시적으로 Uint256 리스트 생성
         List<Uint256> idList = donationIds.stream()
                 .map(id -> new Uint256(BigInteger.valueOf(id)))
                 .toList();
+
         Function function = new Function(
                 "confirmRegionDonationBatch",
-                Collections.singletonList(new org.web3j.abi.datatypes.DynamicArray<>(Uint256.class, idList)),
+                // 매개변수를 List.of() 또는 Arrays.asList()로 명확히 전달
+                Collections.singletonList(new DynamicArray<Uint256>(Uint256.class, idList)), 
                 Collections.emptyList()
         );
+        
         String txHash = sendAdminTransaction(platformAddress, function);
         waitForReceipt(txHash);
         return BlockchainTxResponse.success(txHash);
