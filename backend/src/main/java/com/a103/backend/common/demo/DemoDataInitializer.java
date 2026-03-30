@@ -303,8 +303,14 @@ public class DemoDataInitializer implements ApplicationRunner {
         // Step 7. 기부 일괄 확정
         // ─────────────────────────────────────────────────────────────
         log.info("[Demo] Step 7: 기부 확정 중...");
-        blockchainManagerService.confirmRegionDonationBatch(List.of(donId1, donId2, donId3));
-        blockchainManagerService.confirmRegionDonationBatch(List.of(donId4, donId5));
+        blockchainManagerService.confirmRegionDonation(donId1);
+        blockchainManagerService.confirmRegionDonation(donId2);
+        blockchainManagerService.confirmRegionDonation(donId3);
+        blockchainManagerService.confirmRegionDonation(donId4);
+        blockchainManagerService.confirmRegionDonation(donId5);
+
+        // blockchainManagerService.confirmRegionDonationBatch(List.of(donId1, donId2, donId3));
+        // blockchainManagerService.confirmRegionDonationBatch(List.of(donId4, donId5));
 
         // ─────────────────────────────────────────────────────────────
         // Step 8. 수집 → 청크 분배 → 최종화
