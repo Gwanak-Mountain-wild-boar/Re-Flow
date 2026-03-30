@@ -12,7 +12,7 @@ services:
     container_name: backend
     build: ./backend
     environment:
-      - SPRING_PROFILES_ACTIVE=prod
+      - SPRING_PROFILES_ACTIVE=prod, demo
       - DB_USERNAME=${POSTGRES_USER}
       - DB_PASSWORD=${POSTGRES_PASSWORD}
       - DB_URL=jdbc:postgresql://db:5432/${POSTGRES_DB}
