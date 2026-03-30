@@ -53,6 +53,10 @@ public class BlockchainManagerService {
     @Value("${blockchain.chain-id}")
     private long chainId;
 
+    private final String configuredGasPrice = "100000000";
+
+    private final String configuredGasLimit = "100000";
+
     private TransactionManager txManager;
 
     @PostConstruct
@@ -79,8 +83,31 @@ public class BlockchainManagerService {
      */
     private String sendTransactionWithCredentials(String contractAddress, Function function, TransactionManager manager) throws Exception {
         String encodedFunction = FunctionEncoder.encode(function);
-        BigInteger gasPrice = new DefaultGasProvider().getGasPrice();
-        BigInteger gasLimit = new DefaultGasProvider().getGasLimit();
+        BigInteger gasPrice;
+        BigInteger gasLimit;
+        try {
+            if (configuredGasPrice != null && !configuredGasPrice.isBlank()) {
+                gasPrice = new BigInteger(configuredGasPrice);
+            } else {
+                gasPrice = new DefaultGasProvider().getGasPrice();
+            }
+        } catch (NumberFormatException e) {
+            log.warn("Invalid blockchain.gas-price='{}'. Falling back to DefaultGasProvider.", configuredGasPrice);
+            gasPrice = new DefaultGasProvider().getGasPrice();
+        }
+
+        try {
+            if (configuredGasLimit != null && !configuredGasLimit.isBlank()) {
+                gasLimit = new BigInteger(configuredGasLimit);
+            } else {
+                gasLimit = new DefaultGasProvider().getGasLimit();
+            }
+        } catch (NumberFormatException e) {
+            log.warn("Invalid blockchain.gas-limit='{}'. Falling back to DefaultGasProvider.", configuredGasLimit);
+            gasLimit = new DefaultGasProvider().getGasLimit();
+        }
+
+        log.info("Sending tx with gasPrice={} wei, gasLimit={}", gasPrice, gasLimit);
 
         EthSendTransaction response = manager.sendTransaction(
                 gasPrice, gasLimit, contractAddress, encodedFunction, BigInteger.ZERO);
