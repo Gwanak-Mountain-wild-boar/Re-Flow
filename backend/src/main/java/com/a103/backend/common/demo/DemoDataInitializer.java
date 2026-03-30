@@ -72,7 +72,7 @@ public class DemoDataInitializer implements ApplicationRunner {
     private static final int DEMO_ID_MAX          = STORE5_ID; // 90025
     private static final int TOTAL_DEMO_ACCOUNTS  = 16;  // 5donors + 6benes + 5stores
 
-    private static final long   MIN_THRESHOLD = 1_000L;
+    private static final long   MIN_THRESHOLD = 10L;
     private static final String DEMO_PASSWORD = "password";
     private static final String DEMO_PIN      = "123456";
 
@@ -263,17 +263,17 @@ public class DemoDataInitializer implements ApplicationRunner {
         //   기부자4: 8,000토큰  기부자5: 5,000토큰
         // ─────────────────────────────────────────────────────────────
         log.info("[Demo] Step 5: 토큰 민팅 중...");
-        MintTokenResponse mint1 = blockchainManagerService.buyDonationToken(donor1Addr, BigInteger.valueOf(12_000_000));
-        MintTokenResponse mint2 = blockchainManagerService.buyDonationToken(donor2Addr, BigInteger.valueOf( 8_000_000));
-        MintTokenResponse mint3 = blockchainManagerService.buyDonationToken(donor3Addr, BigInteger.valueOf( 5_000_000));
-        MintTokenResponse mint4 = blockchainManagerService.buyDonationToken(donor4Addr, BigInteger.valueOf( 8_000_000));
-        MintTokenResponse mint5 = blockchainManagerService.buyDonationToken(donor5Addr, BigInteger.valueOf( 5_000_000));
+        MintTokenResponse mint1 = blockchainManagerService.buyDonationToken(donor1Addr, BigInteger.valueOf(120_000));
+        MintTokenResponse mint2 = blockchainManagerService.buyDonationToken(donor2Addr, BigInteger.valueOf( 80_000));
+        MintTokenResponse mint3 = blockchainManagerService.buyDonationToken(donor3Addr, BigInteger.valueOf( 50_000));
+        MintTokenResponse mint4 = blockchainManagerService.buyDonationToken(donor4Addr, BigInteger.valueOf( 80_000));
+        MintTokenResponse mint5 = blockchainManagerService.buyDonationToken(donor5Addr, BigInteger.valueOf( 50_000));
 
-        insertTx(null, DONOR1_ID, "CHARGE", "12000.000", period, mint1.getTransactionHash(), "idem-demo-charge-" + DONOR1_ID);
-        insertTx(null, DONOR2_ID, "CHARGE",  "8000.000", period, mint2.getTransactionHash(), "idem-demo-charge-" + DONOR2_ID);
-        insertTx(null, DONOR3_ID, "CHARGE",  "5000.000", period, mint3.getTransactionHash(), "idem-demo-charge-" + DONOR3_ID);
-        insertTx(null, DONOR4_ID, "CHARGE",  "8000.000", period, mint4.getTransactionHash(), "idem-demo-charge-" + DONOR4_ID);
-        insertTx(null, DONOR5_ID, "CHARGE",  "5000.000", period, mint5.getTransactionHash(), "idem-demo-charge-" + DONOR5_ID);
+        insertTx(null, DONOR1_ID, "CHARGE", "120.000", period, mint1.getTransactionHash(), "idem-demo-charge-" + DONOR1_ID);
+        insertTx(null, DONOR2_ID, "CHARGE",  "80.000", period, mint2.getTransactionHash(), "idem-demo-charge-" + DONOR2_ID);
+        insertTx(null, DONOR3_ID, "CHARGE",  "50.000", period, mint3.getTransactionHash(), "idem-demo-charge-" + DONOR3_ID);
+        insertTx(null, DONOR4_ID, "CHARGE",  "80.000", period, mint4.getTransactionHash(), "idem-demo-charge-" + DONOR4_ID);
+        insertTx(null, DONOR5_ID, "CHARGE",  "50.000", period, mint5.getTransactionHash(), "idem-demo-charge-" + DONOR5_ID);
 
         // ─────────────────────────────────────────────────────────────
         // Step 6. 지역 기부
@@ -281,11 +281,11 @@ public class DemoDataInitializer implements ApplicationRunner {
         //   지역2: donor4(6,000,000) + donor5(3,000,000) =  9,000,000
         // ─────────────────────────────────────────────────────────────
         log.info("[Demo] Step 6: 지역 기부 중...");
-        DonateTxResponse donate1 = blockchainManagerService.donateToRegion(donor1Addr, REGION1_ID, BigInteger.valueOf(9_000_000));
-        DonateTxResponse donate2 = blockchainManagerService.donateToRegion(donor2Addr, REGION1_ID, BigInteger.valueOf(6_000_000));
-        DonateTxResponse donate3 = blockchainManagerService.donateToRegion(donor3Addr, REGION1_ID, BigInteger.valueOf(3_000_000));
-        DonateTxResponse donate4 = blockchainManagerService.donateToRegion(donor4Addr, REGION2_ID, BigInteger.valueOf(6_000_000));
-        DonateTxResponse donate5 = blockchainManagerService.donateToRegion(donor5Addr, REGION2_ID, BigInteger.valueOf(3_000_000));
+        DonateTxResponse donate1 = blockchainManagerService.donateToRegion(donor1Addr, REGION1_ID, BigInteger.valueOf(90_000));
+        DonateTxResponse donate2 = blockchainManagerService.donateToRegion(donor2Addr, REGION1_ID, BigInteger.valueOf(60_000));
+        DonateTxResponse donate3 = blockchainManagerService.donateToRegion(donor3Addr, REGION1_ID, BigInteger.valueOf(30_000));
+        DonateTxResponse donate4 = blockchainManagerService.donateToRegion(donor4Addr, REGION2_ID, BigInteger.valueOf(60_000));
+        DonateTxResponse donate5 = blockchainManagerService.donateToRegion(donor5Addr, REGION2_ID, BigInteger.valueOf(30_000));
 
         long donId1 = donate1.getEvents().getDonatedToRegion().getDonationId();
         long donId2 = donate2.getEvents().getDonatedToRegion().getDonationId();
@@ -293,11 +293,11 @@ public class DemoDataInitializer implements ApplicationRunner {
         long donId4 = donate4.getEvents().getDonatedToRegion().getDonationId();
         long donId5 = donate5.getEvents().getDonatedToRegion().getDonationId();
 
-        insertTx(DONOR1_ID, REGION1_ID, "DONATION", "9000.000", period, donate1.getTransactionHash(), "idem-demo-donate-" + DONOR1_ID);
-        insertTx(DONOR2_ID, REGION1_ID, "DONATION", "6000.000", period, donate2.getTransactionHash(), "idem-demo-donate-" + DONOR2_ID);
-        insertTx(DONOR3_ID, REGION1_ID, "DONATION", "3000.000", period, donate3.getTransactionHash(), "idem-demo-donate-" + DONOR3_ID);
-        insertTx(DONOR4_ID, REGION2_ID, "DONATION", "6000.000", period, donate4.getTransactionHash(), "idem-demo-donate-" + DONOR4_ID);
-        insertTx(DONOR5_ID, REGION2_ID, "DONATION", "3000.000", period, donate5.getTransactionHash(), "idem-demo-donate-" + DONOR5_ID);
+        insertTx(DONOR1_ID, REGION1_ID, "DONATION", "90.000", period, donate1.getTransactionHash(), "idem-demo-donate-" + DONOR1_ID);
+        insertTx(DONOR2_ID, REGION1_ID, "DONATION", "60.000", period, donate2.getTransactionHash(), "idem-demo-donate-" + DONOR2_ID);
+        insertTx(DONOR3_ID, REGION1_ID, "DONATION", "30.000", period, donate3.getTransactionHash(), "idem-demo-donate-" + DONOR3_ID);
+        insertTx(DONOR4_ID, REGION2_ID, "DONATION", "60.000", period, donate4.getTransactionHash(), "idem-demo-donate-" + DONOR4_ID);
+        insertTx(DONOR5_ID, REGION2_ID, "DONATION", "30.000", period, donate5.getTransactionHash(), "idem-demo-donate-" + DONOR5_ID);
 
         // ─────────────────────────────────────────────────────────────
         // Step 7. 기부 일괄 확정
@@ -314,23 +314,23 @@ public class DemoDataInitializer implements ApplicationRunner {
         log.info("[Demo] Step 8: 지역 분배 중...");
         blockchainManagerService.collectRegionFunds(REGION1_ID);
         var dist1 = blockchainManagerService.distributeChunk(
-                REGION1_ID, List.of(bene1Addr, bene2Addr, bene3Addr), BigInteger.valueOf(6_000_000));
+            REGION1_ID, List.of(bene1Addr, bene2Addr, bene3Addr), BigInteger.valueOf(60_000));
         blockchainManagerService.finalizeDistribution(REGION1_ID);
 
         blockchainManagerService.collectRegionFunds(REGION2_ID);
         var dist2 = blockchainManagerService.distributeChunk(
-                REGION2_ID, List.of(bene4Addr, bene5Addr, bene6Addr), BigInteger.valueOf(3_000_000));
+            REGION2_ID, List.of(bene4Addr, bene5Addr, bene6Addr), BigInteger.valueOf(30_000));
         blockchainManagerService.finalizeDistribution(REGION2_ID);
 
         String distHash1 = dist1.getTxHash();
         String distHash2 = dist2.getTxHash();
 
-        insertTx(REGION1_ID, BENE1_ID, "DISTRIBUTION", "6000.000", period, distHash1, "idem-demo-dist-" + BENE1_ID);
-        insertTx(REGION1_ID, BENE2_ID, "DISTRIBUTION", "6000.000", period, distHash1, "idem-demo-dist-" + BENE2_ID);
-        insertTx(REGION1_ID, BENE3_ID, "DISTRIBUTION", "6000.000", period, distHash1, "idem-demo-dist-" + BENE3_ID);
-        insertTx(REGION2_ID, BENE4_ID, "DISTRIBUTION", "3000.000", period, distHash2, "idem-demo-dist-" + BENE4_ID);
-        insertTx(REGION2_ID, BENE5_ID, "DISTRIBUTION", "3000.000", period, distHash2, "idem-demo-dist-" + BENE5_ID);
-        insertTx(REGION2_ID, BENE6_ID, "DISTRIBUTION", "3000.000", period, distHash2, "idem-demo-dist-" + BENE6_ID);
+        insertTx(REGION1_ID, BENE1_ID, "DISTRIBUTION", "60.000", period, distHash1, "idem-demo-dist-" + BENE1_ID);
+        insertTx(REGION1_ID, BENE2_ID, "DISTRIBUTION", "60.000", period, distHash1, "idem-demo-dist-" + BENE2_ID);
+        insertTx(REGION1_ID, BENE3_ID, "DISTRIBUTION", "60.000", period, distHash1, "idem-demo-dist-" + BENE3_ID);
+        insertTx(REGION2_ID, BENE4_ID, "DISTRIBUTION", "30.000", period, distHash2, "idem-demo-dist-" + BENE4_ID);
+        insertTx(REGION2_ID, BENE5_ID, "DISTRIBUTION", "30.000", period, distHash2, "idem-demo-dist-" + BENE5_ID);
+        insertTx(REGION2_ID, BENE6_ID, "DISTRIBUTION", "30.000", period, distHash2, "idem-demo-dist-" + BENE6_ID);
 
         // ─────────────────────────────────────────────────────────────
         // Step 9. 수혜자 결제 (authorizeSpend)
@@ -344,31 +344,31 @@ public class DemoDataInitializer implements ApplicationRunner {
         //     BENE6 → STORE4:   900 / BENE6 → STORE5:   300
         // ─────────────────────────────────────────────────────────────
         log.info("[Demo] Step 9: 수혜자 결제 중...");
-        SpendTxResponse pay1  = blockchainManagerService.authorizeSpend(bene1Addr, REGION1_ID, store1Addr, BigInteger.valueOf(2_000_000));
-        SpendTxResponse pay2  = blockchainManagerService.authorizeSpend(bene1Addr, REGION1_ID, store2Addr, BigInteger.valueOf(1_500_000));
-        SpendTxResponse pay3  = blockchainManagerService.authorizeSpend(bene2Addr, REGION1_ID, store1Addr, BigInteger.valueOf(2_500_000));
-        SpendTxResponse pay4  = blockchainManagerService.authorizeSpend(bene2Addr, REGION1_ID, store3Addr, BigInteger.valueOf(  800_000));
-        SpendTxResponse pay5  = blockchainManagerService.authorizeSpend(bene3Addr, REGION1_ID, store2Addr, BigInteger.valueOf(1_200_000));
-        SpendTxResponse pay6  = blockchainManagerService.authorizeSpend(bene3Addr, REGION1_ID, store3Addr, BigInteger.valueOf(  600_000));
-        SpendTxResponse pay7  = blockchainManagerService.authorizeSpend(bene4Addr, REGION2_ID, store4Addr, BigInteger.valueOf(1_500_000));
-        SpendTxResponse pay8  = blockchainManagerService.authorizeSpend(bene4Addr, REGION2_ID, store5Addr, BigInteger.valueOf(  700_000));
-        SpendTxResponse pay9  = blockchainManagerService.authorizeSpend(bene5Addr, REGION2_ID, store4Addr, BigInteger.valueOf(1_200_000));
-        SpendTxResponse pay10 = blockchainManagerService.authorizeSpend(bene5Addr, REGION2_ID, store5Addr, BigInteger.valueOf(  500_000));
-        SpendTxResponse pay11 = blockchainManagerService.authorizeSpend(bene6Addr, REGION2_ID, store4Addr, BigInteger.valueOf(  900_000));
-        SpendTxResponse pay12 = blockchainManagerService.authorizeSpend(bene6Addr, REGION2_ID, store5Addr, BigInteger.valueOf(  300_000));
+        SpendTxResponse pay1  = blockchainManagerService.authorizeSpend(bene1Addr, REGION1_ID, store1Addr, BigInteger.valueOf(20_000));
+        SpendTxResponse pay2  = blockchainManagerService.authorizeSpend(bene1Addr, REGION1_ID, store2Addr, BigInteger.valueOf(15_000));
+        SpendTxResponse pay3  = blockchainManagerService.authorizeSpend(bene2Addr, REGION1_ID, store1Addr, BigInteger.valueOf(25_000));
+        SpendTxResponse pay4  = blockchainManagerService.authorizeSpend(bene2Addr, REGION1_ID, store3Addr, BigInteger.valueOf( 8_000));
+        SpendTxResponse pay5  = blockchainManagerService.authorizeSpend(bene3Addr, REGION1_ID, store2Addr, BigInteger.valueOf(12_000));
+        SpendTxResponse pay6  = blockchainManagerService.authorizeSpend(bene3Addr, REGION1_ID, store3Addr, BigInteger.valueOf( 6_000));
+        SpendTxResponse pay7  = blockchainManagerService.authorizeSpend(bene4Addr, REGION2_ID, store4Addr, BigInteger.valueOf(15_000));
+        SpendTxResponse pay8  = blockchainManagerService.authorizeSpend(bene4Addr, REGION2_ID, store5Addr, BigInteger.valueOf( 7_000));
+        SpendTxResponse pay9  = blockchainManagerService.authorizeSpend(bene5Addr, REGION2_ID, store4Addr, BigInteger.valueOf(12_000));
+        SpendTxResponse pay10 = blockchainManagerService.authorizeSpend(bene5Addr, REGION2_ID, store5Addr, BigInteger.valueOf( 5_000));
+        SpendTxResponse pay11 = blockchainManagerService.authorizeSpend(bene6Addr, REGION2_ID, store4Addr, BigInteger.valueOf( 9_000));
+        SpendTxResponse pay12 = blockchainManagerService.authorizeSpend(bene6Addr, REGION2_ID, store5Addr, BigInteger.valueOf( 3_000));
 
-        insertTx(BENE1_ID, STORE1_ID, "PAYMENT", "2000.000", period, pay1.getTransactionHash(),  "idem-demo-pay-" + BENE1_ID + "-" + STORE1_ID);
-        insertTx(BENE1_ID, STORE2_ID, "PAYMENT", "1500.000", period, pay2.getTransactionHash(),  "idem-demo-pay-" + BENE1_ID + "-" + STORE2_ID);
-        insertTx(BENE2_ID, STORE1_ID, "PAYMENT", "2500.000", period, pay3.getTransactionHash(),  "idem-demo-pay-" + BENE2_ID + "-" + STORE1_ID);
-        insertTx(BENE2_ID, STORE3_ID, "PAYMENT",  "800.000", period, pay4.getTransactionHash(),  "idem-demo-pay-" + BENE2_ID + "-" + STORE3_ID);
-        insertTx(BENE3_ID, STORE2_ID, "PAYMENT", "1200.000", period, pay5.getTransactionHash(),  "idem-demo-pay-" + BENE3_ID + "-" + STORE2_ID);
-        insertTx(BENE3_ID, STORE3_ID, "PAYMENT",  "600.000", period, pay6.getTransactionHash(),  "idem-demo-pay-" + BENE3_ID + "-" + STORE3_ID);
-        insertTx(BENE4_ID, STORE4_ID, "PAYMENT", "1500.000", period, pay7.getTransactionHash(),  "idem-demo-pay-" + BENE4_ID + "-" + STORE4_ID);
-        insertTx(BENE4_ID, STORE5_ID, "PAYMENT",  "700.000", period, pay8.getTransactionHash(),  "idem-demo-pay-" + BENE4_ID + "-" + STORE5_ID);
-        insertTx(BENE5_ID, STORE4_ID, "PAYMENT", "1200.000", period, pay9.getTransactionHash(),  "idem-demo-pay-" + BENE5_ID + "-" + STORE4_ID);
-        insertTx(BENE5_ID, STORE5_ID, "PAYMENT",  "500.000", period, pay10.getTransactionHash(), "idem-demo-pay-" + BENE5_ID + "-" + STORE5_ID);
-        insertTx(BENE6_ID, STORE4_ID, "PAYMENT",  "900.000", period, pay11.getTransactionHash(), "idem-demo-pay-" + BENE6_ID + "-" + STORE4_ID);
-        insertTx(BENE6_ID, STORE5_ID, "PAYMENT",  "300.000", period, pay12.getTransactionHash(), "idem-demo-pay-" + BENE6_ID + "-" + STORE5_ID);
+        insertTx(BENE1_ID, STORE1_ID, "PAYMENT", "20.000", period, pay1.getTransactionHash(),  "idem-demo-pay-" + BENE1_ID + "-" + STORE1_ID);
+        insertTx(BENE1_ID, STORE2_ID, "PAYMENT", "15.000", period, pay2.getTransactionHash(),  "idem-demo-pay-" + BENE1_ID + "-" + STORE2_ID);
+        insertTx(BENE2_ID, STORE1_ID, "PAYMENT", "25.000", period, pay3.getTransactionHash(),  "idem-demo-pay-" + BENE2_ID + "-" + STORE1_ID);
+        insertTx(BENE2_ID, STORE3_ID, "PAYMENT",  "8.000", period, pay4.getTransactionHash(),  "idem-demo-pay-" + BENE2_ID + "-" + STORE3_ID);
+        insertTx(BENE3_ID, STORE2_ID, "PAYMENT", "12.000", period, pay5.getTransactionHash(),  "idem-demo-pay-" + BENE3_ID + "-" + STORE2_ID);
+        insertTx(BENE3_ID, STORE3_ID, "PAYMENT",  "6.000", period, pay6.getTransactionHash(),  "idem-demo-pay-" + BENE3_ID + "-" + STORE3_ID);
+        insertTx(BENE4_ID, STORE4_ID, "PAYMENT", "15.000", period, pay7.getTransactionHash(),  "idem-demo-pay-" + BENE4_ID + "-" + STORE4_ID);
+        insertTx(BENE4_ID, STORE5_ID, "PAYMENT",  "7.000", period, pay8.getTransactionHash(),  "idem-demo-pay-" + BENE4_ID + "-" + STORE5_ID);
+        insertTx(BENE5_ID, STORE4_ID, "PAYMENT", "12.000", period, pay9.getTransactionHash(),  "idem-demo-pay-" + BENE5_ID + "-" + STORE4_ID);
+        insertTx(BENE5_ID, STORE5_ID, "PAYMENT",  "5.000", period, pay10.getTransactionHash(), "idem-demo-pay-" + BENE5_ID + "-" + STORE5_ID);
+        insertTx(BENE6_ID, STORE4_ID, "PAYMENT",  "9.000", period, pay11.getTransactionHash(), "idem-demo-pay-" + BENE6_ID + "-" + STORE4_ID);
+        insertTx(BENE6_ID, STORE5_ID, "PAYMENT",  "3.000", period, pay12.getTransactionHash(), "idem-demo-pay-" + BENE6_ID + "-" + STORE5_ID);
 
         // ─────────────────────────────────────────────────────────────
         // Step 10. 상점 정산 (request → approve → pay)
@@ -379,17 +379,17 @@ public class DemoDataInitializer implements ApplicationRunner {
         //   STORE5: 1,500토큰 (700 + 500 + 300)
         // ─────────────────────────────────────────────────────────────
         log.info("[Demo] Step 10: 상점 정산 처리 중...");
-        SettlementTxResponse settle1 = settleStore(store1Addr, BigInteger.valueOf(4_500_000));
-        SettlementTxResponse settle2 = settleStore(store2Addr, BigInteger.valueOf(2_700_000));
-        SettlementTxResponse settle3 = settleStore(store3Addr, BigInteger.valueOf(1_400_000));
-        SettlementTxResponse settle4 = settleStore(store4Addr, BigInteger.valueOf(3_600_000));
-        SettlementTxResponse settle5 = settleStore(store5Addr, BigInteger.valueOf(1_500_000));
+        SettlementTxResponse settle1 = settleStore(store1Addr, BigInteger.valueOf(45_000));
+        SettlementTxResponse settle2 = settleStore(store2Addr, BigInteger.valueOf(27_000));
+        SettlementTxResponse settle3 = settleStore(store3Addr, BigInteger.valueOf(14_000));
+        SettlementTxResponse settle4 = settleStore(store4Addr, BigInteger.valueOf(36_000));
+        SettlementTxResponse settle5 = settleStore(store5Addr, BigInteger.valueOf(15_000));
 
-        insertTx(STORE1_ID, null, "SETTLEMENT", "4500.000", period, settle1.getTransactionHash(), "idem-demo-settle-" + STORE1_ID);
-        insertTx(STORE2_ID, null, "SETTLEMENT", "2700.000", period, settle2.getTransactionHash(), "idem-demo-settle-" + STORE2_ID);
-        insertTx(STORE3_ID, null, "SETTLEMENT", "1400.000", period, settle3.getTransactionHash(), "idem-demo-settle-" + STORE3_ID);
-        insertTx(STORE4_ID, null, "SETTLEMENT", "3600.000", period, settle4.getTransactionHash(), "idem-demo-settle-" + STORE4_ID);
-        insertTx(STORE5_ID, null, "SETTLEMENT", "1500.000", period, settle5.getTransactionHash(), "idem-demo-settle-" + STORE5_ID);
+        insertTx(STORE1_ID, null, "SETTLEMENT", "45.000", period, settle1.getTransactionHash(), "idem-demo-settle-" + STORE1_ID);
+        insertTx(STORE2_ID, null, "SETTLEMENT", "27.000", period, settle2.getTransactionHash(), "idem-demo-settle-" + STORE2_ID);
+        insertTx(STORE3_ID, null, "SETTLEMENT", "14.000", period, settle3.getTransactionHash(), "idem-demo-settle-" + STORE3_ID);
+        insertTx(STORE4_ID, null, "SETTLEMENT", "36.000", period, settle4.getTransactionHash(), "idem-demo-settle-" + STORE4_ID);
+        insertTx(STORE5_ID, null, "SETTLEMENT", "15.000", period, settle5.getTransactionHash(), "idem-demo-settle-" + STORE5_ID);
     }
 
     // ─────────────────────────────────────────────────────────────────
