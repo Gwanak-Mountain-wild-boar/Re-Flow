@@ -53,9 +53,9 @@ public class BlockchainManagerService {
     @Value("${blockchain.chain-id}")
     private long chainId;
 
-    private final String configuredGasPrice = "100000000";
+    private final String configuredGasPrice = "1000000000";
 
-    private final String configuredGasLimit = "100000";
+    private final String configuredGasLimit = "300000";
 
     private TransactionManager txManager;
 
