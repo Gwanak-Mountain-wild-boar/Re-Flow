@@ -12,22 +12,34 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
   ({ label, errorMessage, helperText, className, ...props }, ref) => {
     return (
       <div className="w-full">
-        {label && <label className="mb-2 block text-sm font-medium text-[#d6daea]">{label}</label>}
+        {label && (
+          <label
+            style={{
+              display: 'block',
+              marginBottom: 8,
+              fontSize: 'var(--font-body)',
+              fontWeight: 'var(--weight-medium)',
+              color: 'var(--muted-foreground)',
+            }}
+          >
+            {label}
+          </label>
+        )}
 
         <input
           ref={ref}
           className={cn(
             'input-base',
-            errorMessage && 'border-[#dc5c72] focus:border-[#dc5c72] focus:ring-[#dc5c72]/20',
+            errorMessage && 'border-[var(--danger)] focus:border-[var(--danger)]',
             className
           )}
           {...props}
         />
 
         {errorMessage ? (
-          <p className="mt-2 text-xs text-[#dc5c72]">{errorMessage}</p>
+          <p style={{ marginTop: 8, fontSize: 'var(--font-caption)', color: 'var(--danger)' }}>{errorMessage}</p>
         ) : helperText ? (
-          <p className="mt-2 text-xs text-[#7f87a4]">{helperText}</p>
+          <p style={{ marginTop: 8, fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>{helperText}</p>
         ) : null}
       </div>
     );

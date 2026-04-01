@@ -23,11 +23,27 @@ export default function Modal({ open, title, children, onClose, className }: Mod
 
       <div
         className={cn(
-          'relative z-10 w-full max-w-[430px] rounded-3xl border border-[#262d42] bg-[#0f1423] p-5 shadow-2xl',
+          'relative z-10 w-full max-w-[430px] p-5 shadow-2xl',
           className
         )}
+        style={{
+          borderRadius: 'var(--radius-xl)',
+          border: '1px solid var(--card-border)',
+          background: 'var(--card)',
+        }}
       >
-        {title && <h2 className="mb-4 text-lg font-semibold text-white">{title}</h2>}
+        {title && (
+          <h2
+            style={{
+              marginBottom: 16,
+              fontSize: 'var(--font-h2)',
+              fontWeight: 'var(--weight-semibold)',
+              color: '#ffffff',
+            }}
+          >
+            {title}
+          </h2>
+        )}
         {children}
       </div>
     </div>

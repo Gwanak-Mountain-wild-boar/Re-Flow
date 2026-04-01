@@ -2,7 +2,7 @@ import PageShell from '@/components/page-shell';
 import Header from '@/components/header';
 import Section from '@/components/section';
 import StatCard from '@/components/stat-card';
-import Button from '@/components/button';
+import Button from '@/components/button/button';
 import Card from '@/components/card';
 
 export default function HomePage() {
@@ -12,7 +12,7 @@ export default function HomePage() {
       <main className="page-content">
         <Section
           title="내 기부 통계"
-          description="기부, 발행, 소각 흐름을 한눈에 확인하세요."
+          description="기부, 발행, 토큰 사용의 흐름을 한눈에 확인하세요."
         />
 
         <div className="space-y-3">
@@ -22,7 +22,7 @@ export default function HomePage() {
 
         <div className="mt-6">
           <Card>
-            <p className="text-sm text-[#9ea6c1]">최근 기부 내역</p>
+            <p style={{ fontSize: 'var(--font-body)', color: 'var(--muted-foreground)' }}>최근 기부 내역</p>
           </Card>
         </div>
 

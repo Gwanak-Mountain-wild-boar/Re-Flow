@@ -25,4 +25,7 @@ export const ROUTES = {
 
   ADMIN_SETTLEMENTS: '/admin/settlements',
   ADMIN_DISTRIBUTION: '/admin/distribution',
+
+  PENDING: '/pending',
+  SETTINGS: '/settings',
 } as const;

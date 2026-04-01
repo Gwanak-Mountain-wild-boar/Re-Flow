@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { verifyTransaction } from '@/api/blockchain';
-import Button from '@/components/button';
+import Button from '@/components/button/button';
 import Input from '@/components/input';
 import PageShell from '@/components/page-shell';
 import type { VerifyTransactionResponse } from '@/types/blockchain';
@@ -66,13 +66,13 @@ export default function BlockchainVerifyPage() {
 
         {errorMessage && (
           <section className="card-base p-4">
-            <p className="text-sm text-[var(--danger)]">{errorMessage}</p>
+            <p style={{ fontSize: 'var(--font-body)', color: 'var(--danger)' }}>{errorMessage}</p>
           </section>
         )}
 
         {result && (
-          <section className="card-base space-y-3 p-4 text-sm">
-            <h2 className="text-base font-semibold text-white">검증 결과</h2>
+          <section className="card-base space-y-3 p-4">
+            <h2 style={{ fontSize: 'var(--font-h3)', fontWeight: 'var(--weight-semibold)', color: '#ffffff' }}>검증 결과</h2>
 
             <div className="space-y-2">
               <ResultRow label="유효성" value={result.isValid ? '유효' : '유효하지 않음'} />
@@ -112,8 +112,8 @@ interface ResultRowProps {
 function ResultRow({ label, value }: ResultRowProps) {
   return (
     <div className="grid grid-cols-[96px_1fr] gap-2">
-      <span className="text-[var(--muted-foreground)]">{label}</span>
-      <span className="break-all text-white">{value || '-'}</span>
+      <span style={{ fontSize: 'var(--font-body)', color: 'var(--muted-foreground)' }}>{label}</span>
+      <span style={{ fontSize: 'var(--font-body)', color: '#ffffff' }} className="break-all">{value || '-'}</span>
     </div>
   );
 }

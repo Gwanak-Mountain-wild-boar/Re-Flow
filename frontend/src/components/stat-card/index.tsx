@@ -21,12 +21,22 @@ export default function StatCard({
     <Card className={cn('bg-card-gradient', className)}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs text-[#8f97b4]">{label}</p>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-white">{value}</p>
+          <p style={{ fontSize: 'var(--font-caption)', color: 'var(--muted-foreground)' }}>{label}</p>
+          <p
+            style={{
+              marginTop: 8,
+              fontSize: 'var(--font-h3)',
+              fontWeight: 'var(--weight-bold)',
+              color: '#ffffff',
+              letterSpacing: '-0.02em',
+            }}
+          >
+            {value}
+          </p>
         </div>
 
         {changeText && (
-          <span className="text-xs font-semibold text-[#8de2a5]">
+          <span style={{ fontSize: 'var(--font-caption)', fontWeight: 'var(--weight-semibold)', color: 'var(--success)' }}>
             {changeText}
           </span>
         )}
