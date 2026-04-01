@@ -1,0 +1,91 @@
+version: '3.8'
+
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  # 1. Backend (Spring Boot) -> 경로: /api
+  backend:
+    container_name: backend
+    build: ./backend
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod, demo
+      - DB_USERNAME=${POSTGRES_USER}
+      - DB_PASSWORD=${POSTGRES_PASSWORD}
+      - DB_URL=jdbc:postgresql://db:5432/${POSTGRES_DB}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_EXPIRATION=${JWT_EXPIRATION}
+      - FDS_API_URL=${FDS_API_URL}
+      - BLOCKCHAIN_RPC_URL=${BLOCKCHAIN_RPC_URL}
+      - BLOCKCHAIN_ADMIN_PRIVATE_KEY=${BLOCKCHAIN_ADMIN_PRIVATE_KEY}
+      - BLOCKCHAIN_TOKEN_CONTRACT_ADDRESS=${BLOCKCHAIN_TOKEN_CONTRACT_ADDRESS}
+      - BLOCKCHAIN_PLATFORM_CONTRACT_ADDRESS=${BLOCKCHAIN_PLATFORM_CONTRACT_ADDRESS}
+      - BLOCKCHAIN_CHAIN_ID=${BLOCKCHAIN_CHAIN_ID}
+      - TZ=Asia/Seoul   
+    expose:
+      - "8080"
+    networks:
+      - shared-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.backend.rule=Host(`${DOMAIN_NAME}`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.backend.entrypoints=websecure"
+      - "traefik.http.routers.backend.tls=true"
+      - "traefik.http.middlewares.backend-strip.stripprefix.prefixes=/api"
+      - "traefik.http.routers.backend.middlewares=backend-strip"
+      - "traefik.http.services.backend.loadbalancer.server.port=8080"
+      - "traefik.http.routers.backend-swagger.rule=Host(`${DOMAIN_NAME}`) && (PathPrefix(`/swagger-ui`) || Path(`/swagger-ui.html`) || PathPrefix(`/v3/api-docs`) || PathPrefix(`/swagger-resources`) || PathPrefix(`/webjars`))"
+      - "traefik.http.routers.backend-swagger.entrypoints=websecure"
+      - "traefik.http.routers.backend-swagger.tls=true"
+      - "traefik.http.routers.backend-swagger.service=backend"
+    logging: *default-logging
+
+  # 2. FDS (AI - FastAPI) -> 경로: /ai
+  fds:
+    container_name: fds
+    build: ./fds
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - TZ=Asia/Seoul   
+    expose:
+      - "8000"
+    networks:
+      - shared-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.fds.rule=Host(`${DOMAIN_NAME}`) && PathPrefix(`/ai`)"
+      - "traefik.http.routers.fds.entrypoints=websecure"
+      - "traefik.http.routers.fds.tls=true"
+      - "traefik.http.middlewares.fds-strip.stripprefix.prefixes=/ai"
+      - "traefik.http.routers.fds.middlewares=fds-strip"
+      - "traefik.http.services.fds.loadbalancer.server.port=8000"
+    logging: *default-logging
+
+  # 3. Frontend (React/Vite) -> 경로: / (나머지 모든 요청)
+  frontend:
+    container_name: frontend
+    build: ./frontend
+    expose:
+      - "80"
+    networks:
+      - shared-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.frontend.rule=Host(`${DOMAIN_NAME}`)"
+      - "traefik.http.routers.frontend.entrypoints=websecure"
+      - "traefik.http.routers.frontend.tls=true"
+      - "traefik.http.services.frontend.loadbalancer.server.port=80"
+    logging: *default-logging
+
+networks:
+  shared-network:
+    external: true
+    name: s14p21a103_network
